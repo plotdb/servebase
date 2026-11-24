@@ -294,7 +294,7 @@ app.use (req, res, next) ->
 app.use backend.session.middleware(express-session {
   secret: config.session.secret
   resave: true
-  saveUninitialized: true
+  saveUninitialized: false
   store: db.session-store
   proxy: true
   cookie: {

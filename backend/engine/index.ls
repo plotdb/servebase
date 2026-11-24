@@ -360,7 +360,23 @@ backend.prototype = Object.create(Object.prototype) <<< do
         @auth = auth @  # Authenticate. must before any router ( e.g., /api )
 
         # CSRF Protection. must after session
-        app.use @middleware.csrf = csurf!
+        # csurf writes a new secret into the session on every request that lacks one,
+        # which defeats `saveUninitialized: false` ( see @servebase/auth ): every cookieless
+        # visitor - mostly crawlers - would still cost a session row. so for safe methods
+        # without a secret yet, defer csurf until something actually asks for a token
+        # ( e.g. /api/auth/info ). an unsafe method without a secret can never carry a valid
+        # token, so reject it directly ( same error as csurf ) instead of letting csurf
+        # create a secret - and a session - just to refuse it.
+        csrf = csurf!
+        app.use @middleware.csrf = (req, res, next) ->
+          if req.session?csrfSecret => return csrf req, res, next
+          if !(req.method in <[GET HEAD OPTIONS]>) => return next(lderror 1005)
+          req.csrfToken = lazy = ->
+            # safe method: csurf sets up the secret and real req.csrfToken, then calls back synchronously
+            csrf req, res, (err) -> if err => throw err
+            if req.csrfToken == lazy => throw new Error "csurf did not provide csrfToken"
+            req.csrfToken!
+          next!
 
         # request context ( 目前是給 ipguard 取 ip 用 ). 放在 session / body-parser 之後:
         # 它們的 callback 來自更早建立的 socket, 在那之前掛會讓 context 在途中斷掉.
