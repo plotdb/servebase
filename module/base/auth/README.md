@@ -75,6 +75,7 @@ APIs of the auth object:
        - without `authedOnly`, a `global` object for anonymous user will be returned.
      - `tab`: see `prompt(opt)` below.
      - `lock`: see `prompt(opt)` below.
+     - `username`: see `prompt(opt)` below.
      - `redirect`: see `prompt(opt)` below.
    - difference between `get` and `fetch`:
      - `get` returns local stored global object.
@@ -89,6 +90,9 @@ APIs of the auth object:
  - `prompt(opt)`: shorthand for `ui.authpanel(true, opt)` / toggle authpanel on, with options:
    - `tab`: either `login` or `signup`, indicating tab to show. previous state (or `login`) if omitted.
    - `lock`: if true, force user to not dismiss this panel unless authenticated.
+   - `username`: prefill the username ( email ) field, e.g. with an invited email. optional.
+     - focus then goes to the next field ( `displayname` in signup if empty, otherwise `password` ).
+     - e.g. `prompt({tab: 'signup', username: email})` for an invitation link.
    - `redirect`: indicating that this panel is triggered by redireting, instead of a explicit action of login.
  - `preload()`: build the authpanel without showing it, so a later `prompt` opens at once.
    - no loader is shown. skipped if the user is logged in.

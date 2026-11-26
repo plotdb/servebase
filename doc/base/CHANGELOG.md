@@ -12,6 +12,9 @@
      `backend/engine/index.ls` ) resolve `ns: local` to `static/modules/block/<name>/<path>`,
      same as the frontend, so `bundle.json` can list a project's own blocks such as an
      authpanel override. The demo bundles its local authpanel and sets `auth.bundle`.
+   - `@servebase/auth`: `prompt` / `ensure` take `username` to prefill the username ( email )
+     field, e.g. `prompt({tab: 'signup', username: email})` for an invitation link. Focus
+     then goes to the next field ( `displayname` in signup if empty, otherwise `password` ).
 
  - fixes:
    - `tool/base/database/init.ls` only ran `config/base/db/init.sql`, so a new database had

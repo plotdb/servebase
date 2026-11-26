@@ -12,10 +12,17 @@ base-imp =
       zmgr: core.zmgr
       # /* we should consider if `data.zmgr` is a good approach */ zmgr: data.zmgr
       # /* we should unify base-z */ base-z: (if data.zmgr => \modal else 3000)
-    ldcv.authpanel.on \toggle.on, ->
+    ldcv.authpanel.on \toggle.on, ~>
       # dont know why we need 100ms delay to make this work. 
       # but indeed modal may still change style due to transition, after toggle.on.
-      setTimeout (-> view.get('username').focus! ), 100
+      # username prefilled ( `opt.username` ) - skip to the next empty field.
+      setTimeout (~>
+        f = @form.fields
+        n = if !@_prefilled => \username
+        else if @_tab == \signup and !f.displayname.value => \displayname
+        else \password
+        f[n].focus!
+      ), 100
     @ <<< {_tab: 'login', _info: \default}
     @view = view = new ldview do
       root: root
@@ -82,6 +89,10 @@ base-imp =
 
   interface: -> (toggle = true, opt = {}) ~>
     if opt.tab => @mod.tab opt.tab
+    # prefill username, e.g. an invited email. check it now so submit state is correct.
+    if @mod._prefilled = !!opt.username =>
+      @mod.form.fields.username.value = opt.username
+      @mod.form.check {n: \username, now: true}
     if opt.lock => @mod.ldcv.authpanel.lock!
     if toggle => @mod.ldcv.authpanel.get!
     else @mod.auth.fetch!then (g) -> @mod.ldcv.authpanel.set g

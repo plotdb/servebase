@@ -25,7 +25,12 @@ baseImp = {
           });
           ldcv.authpanel.on('toggle.on', function(){
             return setTimeout(function(){
-              return view.get('username').focus();
+              var f, n;
+              f = this$.form.fields;
+              n = !this$._prefilled
+                ? 'username'
+                : this$._tab === 'signup' && !f.displayname.value ? 'displayname' : 'password';
+              return f[n].focus();
             }, 100);
           });
           this$._tab = 'login';
@@ -197,6 +202,13 @@ baseImp = {
       opt == null && (opt = {});
       if (opt.tab) {
         this$.mod.tab(opt.tab);
+      }
+      if (this$.mod._prefilled = !!opt.username) {
+        this$.mod.form.fields.username.value = opt.username;
+        this$.mod.form.check({
+          n: 'username',
+          now: true
+        });
       }
       if (opt.lock) {
         this$.mod.ldcv.authpanel.lock();
