@@ -17,6 +17,18 @@
      then goes to the next field ( `displayname` in signup if empty, otherwise `password` ).
 
  - fixes:
+   - session: anonymous requests no longer create a session. `saveUninitialized: false` had no
+     effect because csurf wrote a secret into every session that lacked one, so each cookieless
+     visitor ( mostly crawlers ) cost a session row. csurf is replaced by `@plotdb/csurf` ^1.12.0
+     ( fork of the archived csurf, same API ), which creates the secret only when
+     `req.csrfToken()` is first called ( e.g. `/api/auth/info` ); it also moves `cookie` to ^0.7.2
+     ( GHSA-pxg6-pf52-xh8x ). Note for projects:
+     - `req.sessionID` of an anonymous request changes every request until something is written
+       to `req.session` ( login, `req.csrfToken()`, or your own `req.session.x = ...` ). Avoid
+       writing the session on pages crawlers can reach, e.g. `+register-global()` in a layout
+       embeds a csrfToken and so creates a session on every render.
+     - an unsafe request ( POST etc. ) without a session secret fails with lderror 1005, as before.
+     - `require('csurf')` in project code: switch to `@plotdb/csurf`.
    - `tool/base/database/init.ls` only ran `config/base/db/init.sql`, so a new database had
      no `consent` ( `/api/consent` failed with relation "consent" does not exist ) or sharedb
      tables. It now runs every `.sql` in `config/base/db`, then in the project's

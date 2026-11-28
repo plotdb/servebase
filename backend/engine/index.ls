@@ -1,4 +1,4 @@
-require! <[fs yargs express @plotdb/colors path pino lderror pino-http body-parser cookie-parser csurf chokidar]>
+require! <[fs yargs express @plotdb/colors path pino lderror pino-http body-parser cookie-parser @plotdb/csurf chokidar]>
 require! <[i18next-http-middleware accepts]>
 # the view engine, needed before `listen`. the builder's own dependencies
 # ( @plotdb/srcbuild, @plotdb/block, jsdom ) are not here - see `watch` below.
@@ -360,23 +360,11 @@ backend.prototype = Object.create(Object.prototype) <<< do
         @auth = auth @  # Authenticate. must before any router ( e.g., /api )
 
         # CSRF Protection. must after session
-        # csurf writes a new secret into the session on every request that lacks one,
-        # which defeats `saveUninitialized: false` ( see @servebase/auth ): every cookieless
-        # visitor - mostly crawlers - would still cost a session row. so for safe methods
-        # without a secret yet, defer csurf until something actually asks for a token
-        # ( e.g. /api/auth/info ). an unsafe method without a secret can never carry a valid
-        # token, so reject it directly ( same error as csurf ) instead of letting csurf
-        # create a secret - and a session - just to refuse it.
-        csrf = csurf!
-        app.use @middleware.csrf = (req, res, next) ->
-          if req.session?csrfSecret => return csrf req, res, next
-          if !(req.method in <[GET HEAD OPTIONS]>) => return next(lderror 1005)
-          req.csrfToken = lazy = ->
-            # safe method: csurf sets up the secret and real req.csrfToken, then calls back synchronously
-            csrf req, res, (err) -> if err => throw err
-            if req.csrfToken == lazy => throw new Error "csurf did not provide csrfToken"
-            req.csrfToken!
-          next!
+        # @plotdb/csurf ( fork of the archived csurf ) creates the secret only when req.csrfToken!
+        # is first called ( e.g. /api/auth/info ), so requests that never ask for a token don't
+        # write the session and `saveUninitialized: false` holds ( see @servebase/auth ).
+        # an unsafe method without a secret fails with EBADCSRFTOKEN -> lderror 1005 ( error-handler ).
+        app.use @middleware.csrf = csurf!
 
         # request context ( 目前是給 ipguard 取 ip 用 ). 放在 session / body-parser 之後:
         # 它們的 callback 來自更早建立的 socket, 在那之前掛會讓 context 在途中斷掉.
