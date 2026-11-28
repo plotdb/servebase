@@ -38,7 +38,7 @@
        query string ( `?_csrf=` ) and the `csrf-token` / `xsrf-token` / `x-xsrf-token` headers
        that csurf accepts by default now fail with 1005, so a token in a url can't leak into
        logs, history or Referer.
-   - deps, for `npm audit`: `@plotdb/express-session` ^1.17.4 ( `cookie` ^0.7.2, `on-headers`
+   - deps, for `npm audit`: `@plotdb/express-session` ^1.19.1 ( upstream 1.19, `cookie` ~0.7.2, `on-headers`
      ~1.1.0 ), `express` ^4.22.3 ( `qs` ), `@plotdb/suuid` ^0.6.2 ( no more `uuid` ). New suuid
      ids are 31 alphanumeric characters, without `.` or `_`; old ids are unaffected. Check
      project code that splits or validates ids by those characters or by length.
