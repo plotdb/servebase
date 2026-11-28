@@ -34,6 +34,10 @@
        embeds a csrfToken and so creates a session on every render.
      - an unsafe request ( POST etc. ) without a session secret fails with lderror 1005, as before.
      - `require('csurf')` in project code: switch to `@plotdb/csurf`.
+   - deps, for `npm audit`: `@plotdb/express-session` ^1.17.4 ( `cookie` ^0.7.2, `on-headers`
+     ~1.1.0 ), `express` ^4.22.3 ( `qs` ), `@plotdb/suuid` ^0.6.2 ( no more `uuid` ). New suuid
+     ids are 31 alphanumeric characters, without `.` or `_`; old ids are unaffected. Check
+     project code that splits or validates ids by those characters or by length.
    - `tool/base/database/init.ls` only ran `config/base/db/init.sql`, so a new database had
      no `consent` ( `/api/consent` failed with relation "consent" does not exist ) or sharedb
      tables. It now runs every `.sql` in `config/base/db`, then in the project's
