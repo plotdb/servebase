@@ -42,7 +42,7 @@
     "cachestamp": "curl -q -s --unix-socket .localctl.sock -X POST http://localhost/cachestamp && echo ' <- new cachestamp'",
     "try": "./node_modules/.bin/lsc log.ls",
     "pug-rebuild": "./tool/build.sh",
-    "config": "cd config; ./build",
+    "nginx-build": "./config/tool/build",
     "bootstrap": "npx bootstrap.build -c config/base/bootstrap/ -o static/assets/lib/bootstrap.custom/main/",
     "docker-start": "docker-compose -f config/base/docker/compose.yaml up",
     "docker-stop": "docker-compose -f config/base/docker/compose.yaml down",

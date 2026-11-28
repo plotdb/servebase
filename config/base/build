@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 
+# DEPRECATED: use config/tool/build ( `npm run nginx-build -- <env> [base] [cfg] [out]` ) instead.
+# it resolves paths from config/ wherever it is called from, and names the output after the template.
+echo "config/base/build is deprecated. use 'npm run nginx-build -- <env> [base] [cfg] [out]' ( config/tool/build ) instead." >&2
+echo >&2
+
 # config structure are still under dev.
 # this might subject to change at any time.
 

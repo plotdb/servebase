@@ -6,7 +6,7 @@
      `npm run cachecheck -- <origin>`. nothing changes until you enable it.
    - the deployed nginx config is the project's own ( `config/web/nginx/` ), and
      `config/gen/` is gitignored, so merging this does not change what is running:
-     update the config, re-run `npm run config`, reload nginx.
+     update the config, re-run `npm run nginx-build -- <env> [base] [cfg]`, reload nginx.
    - `@plotdb/srcbuild` moved from `^0.0.71` to `^0.1.0` in the root package and in
      `module/base/{auth,captcha,consent,discuss}`. note that `lib.pug` is resolved from
      the frontend root, so whatever version lands in `<feroot>/node_modules` wins

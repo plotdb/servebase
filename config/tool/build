@@ -1,32 +1,31 @@
 #!/usr/bin/env bash
 
-# config structure are still under dev.
-# this might subject to change at any time.
+# generate a nginx config from a template + an env yaml ( `npx tt` ).
+# usually run via `npm run nginx-build -- <env> [base] [cfg] [out]` from the repo root.
 
 ENV=$1
 if [ -z $ENV ]; then
-  echo "usage: ./tool/build <env> <base> <cfg>"
+  echo "usage: npm run nginx-build -- <env> [base] [cfg] [out]"
+  echo "   or: ./tool/build <env> [base] [cfg] [out]   ( under config/ )"
   echo
   echo "following files will be used:"
-  echo " - use 'base' for '<base>' by default"
-  echo " - <base>/nginx/<env>.yaml ( use 'config' for demonstration config ) "
-  echo " - <base>/nginx/<cfg>.ngx ( default config.ngx )"
+  echo " - <base>/nginx/<env>.yaml  ( <base> defaults to 'base'; e.g. 'sample' for demonstration config )"
+  echo " - <base>/nginx/<cfg>.ngx   ( <cfg> defaults to 'config' )"
+  echo " - output to config/gen/nginx/<out> ( <out> defaults to '<cfg>.ngx' )"
   echo
-  echo "with proper config, a nginx config file will be generated at config/gen/nginx/config.ngx"
+  echo "e.g. npm run nginx-build -- prod web example.com"
+  echo "  -> config/web/nginx/prod.yaml + config/web/nginx/example.com.ngx -> config/gen/nginx/example.com.ngx"
   echo
   exit
 fi
 
-BASE=$2
-if [ -z $BASE ]; then
-  BASE=base
-fi
+# always relative to config/, wherever this is called from
+cd "$(dirname "$0")/.."
 
-CFG=$3
-if [ -z $CFG ]; then
-  CFG=config
-fi
+BASE=${2:-base}
+CFG=${3:-config}
+OUT=${4:-$CFG.ngx}
 
 mkdir -p gen/nginx
-npx tt -c $BASE/nginx/$ENV.yaml -o gen/nginx/config.ngx $BASE/nginx/$CFG.ngx
-echo "config/gen/nginx/config.ngx generated"
+npx tt -c $BASE/nginx/$ENV.yaml -o gen/nginx/$OUT $BASE/nginx/$CFG.ngx || exit 1
+echo "config/gen/nginx/$OUT generated"

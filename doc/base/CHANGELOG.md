@@ -1,6 +1,11 @@
 ## master
 
  - features:
+   - `npm run nginx-build -- <env> [base] [cfg] [out]` ( `config/tool/build` ) generates a nginx
+     config from `config/<base>/nginx/<cfg>.ngx` + `<env>.yaml` into `config/gen/nginx/<out>`
+     ( default `<cfg>.ngx` ), from any working directory. `config/base/build` is deprecated
+     ( it still works, with a warning ), and the broken `npm run config` ( pointed to a
+     `config/build` that does not exist ) is replaced by `nginx-build`.
    - `@servebase/auth`: the authpanel can load from the `block.auth` bundle in one request
      instead of about 7 levels of serial requests ( panel -> base -> ldview / ldnotify /
      ldform / curegex -> css ). Set corecfg `auth.bundle` ( e.g.
