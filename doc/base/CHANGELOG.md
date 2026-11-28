@@ -34,6 +34,10 @@
        embeds a csrfToken and so creates a session on every render.
      - an unsafe request ( POST etc. ) without a session secret fails with lderror 1005, as before.
      - `require('csurf')` in project code: switch to `@plotdb/csurf`.
+     - the csrf token is read only from the body ( `_csrf` ) and the `X-CSRF-Token` header. The
+       query string ( `?_csrf=` ) and the `csrf-token` / `xsrf-token` / `x-xsrf-token` headers
+       that csurf accepts by default now fail with 1005, so a token in a url can't leak into
+       logs, history or Referer.
    - deps, for `npm audit`: `@plotdb/express-session` ^1.17.4 ( `cookie` ^0.7.2, `on-headers`
      ~1.1.0 ), `express` ^4.22.3 ( `qs` ), `@plotdb/suuid` ^0.6.2 ( no more `uuid` ). New suuid
      ids are 31 alphanumeric characters, without `.` or `_`; old ids are unaffected. Check

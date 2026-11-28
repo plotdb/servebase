@@ -364,7 +364,11 @@ backend.prototype = Object.create(Object.prototype) <<< do
         # is first called ( e.g. /api/auth/info ), so requests that never ask for a token don't
         # write the session and `saveUninitialized: false` holds ( see @servebase/auth ).
         # an unsafe method without a secret fails with EBADCSRFTOKEN -> lderror 1005 ( error-handler ).
-        app.use @middleware.csrf = csurf!
+        # token is read only from body `_csrf` ( forms, sendBeacon ) and the X-CSRF-Token header -
+        # not the query string, where it would leak into logs, history and Referer. so body-parser
+        # must stay before this.
+        app.use @middleware.csrf = csurf value: (req) ->
+          (req.body and req.body._csrf) or req.headers['x-csrf-token']
 
         # request context ( 目前是給 ipguard 取 ip 用 ). 放在 session / body-parser 之後:
         # 它們的 callback 來自更早建立的 socket, 在那之前掛會讓 context 在途中斷掉.
