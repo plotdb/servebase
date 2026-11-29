@@ -148,7 +148,8 @@ server {
 
     # i18n path - save locale in lng and store it in I18n-Locale header.
     #             express server can config i18next-http-middleware to get lng from that header.
-    rewrite ^/intl/(?<lng>.*)/(.*) /$2 break;
+    # lng 不能跨 / ( 否則 /intl/en/m/3/ 會變成 lng = en/m/3, 路徑 / )
+    rewrite ^/intl/(?<lng>[^/]+)/(.*) /$2 break;
     proxy_set_header I18n-Locale $lng;
 
     proxy_set_header X-Real-IP $remote_addr;
