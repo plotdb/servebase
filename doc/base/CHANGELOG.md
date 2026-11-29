@@ -22,6 +22,11 @@
      then goes to the next field ( `displayname` in signup if empty, otherwise `password` ).
 
  - fixes:
+   - nginx template: the `/intl/<lng>/` rewrite in `@apiserver` captured `lng` with a greedy `.*`,
+     so `/intl/en/m/3/` became `lng = en/m/3` and path `/`: a request under `/intl/<lng>/` with more
+     than one segment after `lng` that falls through to the backend got the wrong path and an
+     unknown locale ( so the fallback language ). `lng` is now
+     `[^/]+`. Projects keep their own copy of the template - see migration-note.md.
    - session: anonymous requests no longer create a session. `saveUninitialized: false` had no
      effect because csurf wrote a secret into every session that lacked one, so each cookieless
      visitor ( mostly crawlers ) cost a session row. csurf is replaced by `@plotdb/csurf` ^1.12.0

@@ -1,3 +1,18 @@
+ - nginx `/intl/<lng>/` rewrite
+   - each project has its own copy of the nginx template ( `config/base/nginx/config.ngx`, and
+     often `config/web/nginx/*.ngx` ), so merging does not fix it. find the line in `@apiserver`
+
+         rewrite ^/intl/(?<lng>.*)/(.*) /$2 break;
+
+     and change it to
+
+         rewrite ^/intl/(?<lng>[^/]+)/(.*) /$2 break;
+
+     then re-run `npm run nginx-build -- <env> [base] [cfg] [out]` and reload nginx.
+   - only matters for requests that reach the backend through `/intl/<lng>/` with more than one
+     segment after `lng` ( e.g. `/intl/en/m/3/`, `/intl/en/api/x` ). static files ( served by
+     `try_files` ) and `/intl/en/` or `/intl/en/x` behaved the same before. check with
+     `grep -rn 'intl/(?<lng>\.\*)' config/`.
  - srcbuild 0.1.0: content-addressed frontend assets
    - generated js / css / bundles can be content-addressed, either as
      `<name>.<hash>[.min].<ext>` or as `?v=<hash>`. OFF by default; turn it on with
