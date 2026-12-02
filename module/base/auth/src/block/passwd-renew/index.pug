@@ -11,19 +11,19 @@
     .form-group
       label(t) enter.old
       //- https://goo.gl/9p2vKq Chrome complains if no type text username field provided.
-      input.d-none(name="username",type="text",autocomplete="username")
-      input.form-control(name="oldpasswd",type="password",autocomplete="current-password")
+      input.d-none(aria-label="username",name="username",type="text",autocomplete="username")
+      input.form-control(aria-label="Enter old password",name="oldpasswd",type="password",autocomplete="current-password")
       .invalid-feedback(t) enter.nomatch
     .row
       .col-md
         .from-group.mb-3
           label(t) enter.new
-          input.form-control(name="newpasswd1",type="password",t,t-placeholder="enter.min",autocomplete="new-password")
+          input.form-control(aria-label="Enter new password",name="newpasswd1",type="password",t,t-placeholder="enter.min",autocomplete="new-password")
           .invalid-feedback(t) enter.weak
       .col-md
         .from-group.mb-3
           label(t) enter.again
-          input.form-control(name="newpasswd2",type="password",autocomplete="new-password")
+          input.form-control(aria-label="Type it again",name="newpasswd2",type="password",autocomplete="new-password")
           .invalid-feedback(t) enter.mismatch
     .form-group.mb-3.d-flex.g-3.align-items-center(data-node="passwd-bar1")
       label.text-capitalize.mb-0(t="strength") &nbsp;

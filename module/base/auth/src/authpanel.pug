@@ -77,17 +77,17 @@
             div
               .form-group
                 span(t) email
-                input.form-control(ld="username input",name="username",maxlength="100",t
+                input.form-control(aria-label="email",ld="username input",name="username",maxlength="100",t
                 t-placeholder="input.email.hint",autocomplete="username")
                 .invalid-feedback(style="margin-bottom:-.75em",t) input.email.invalid
               .form-group(ld="displayname")
                 span(t) displayname
-                input.form-control(name="displayname",ld="input",maxlength="64",t,
+                input.form-control(aria-label="display name",name="displayname",ld="input",maxlength="64",t,
                 t-placeholder="input.displayname.hint",autocomplete="displayname")
                 .invalid-feedback(t) required
               .form-group
                 span(t) passwd
-                input.form-control(type="password",ld="password input",name="password",
+                input.form-control(aria-label="password",type="password",ld="password input",name="password",
                 autocomplete="password",t,t-placeholder="input.passwd.hint")
                 .invalid-feedback(style="margin-bottom:-.75em",t) input.passwd.invalid.short
                 //-.invalid-feedback(style="margin-bottom:-.75em",t) input.passwd.invalid.incorrect

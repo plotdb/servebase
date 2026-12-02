@@ -45,6 +45,12 @@
      were never deleted. new required parameter `keepdays`: archives older than that are deleted
      after each rotation.
    - signup without a password threw instead of returning an error.
+   - sonarqube: `backend/base/sample.ls` generates test tokens / ids with `crypto.randomBytes`
+     instead of `Math.random` ( S2245 ); `backend/engine/localctl.ls` drops the `catch e` +
+     bare `null` blocks ( S905 ); `@servebase/consent` tos footer `justify-content: cneter` typo.
+   - a11y ( sonarqube `Web:InputWithoutLabelCheck` ): form fields in `@servebase/auth` ( authpanel and
+     blocks ) and `@servebase/discuss` get a static english `aria-label`, so screen readers can name
+     them. projects bundling `@servebase/auth` ( e.g. `assets/bundle/base.html` ) should rebuild the bundle.
    - nginx template: the `/intl/<lng>/` rewrite in `@apiserver` captured `lng` with a greedy `.*`,
      so `/intl/en/m/3/` became `lng = en/m/3` and path `/`: a request under `/intl/<lng>/` with more
      than one segment after `lng` that falls through to the backend got the wrong path and an

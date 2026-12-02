@@ -8,7 +8,7 @@ div
       .col-md
         .form-group
           label #[span(t) displayname] #[small.text-muted / #[span(t) public]]
-          input.form-control(name="displayname",placeholder="",value="")
+          input.form-control(aria-label="Display Name",name="displayname",placeholder="",value="")
           .invalid-feedback(t) required
       .col-md
         .form-group
@@ -16,7 +16,7 @@ div
             .flex-grow-1 #[span(t) userid] #[small.text-muted / #[span(t) iddesc]]
             a.badge.badge-dark.d-none(ld="is-staff",href="/staff/") staff
           .input-group
-            input.form-control.disabled(ld="uid",readonly,value="")
+            input.form-control.disabled(aria-label="User ID",ld="uid",readonly,value="")
             .input-group-append.has-tips.manual(ld="copyuid")
               .hover-tip.tip-sm.tip-no-min-width.text-nowrap(t) copied
               .btn.btn-outline-dark: +i.i-clone
@@ -25,7 +25,7 @@ div
       .col-md
         .form-group
           label #[span(t) username] #[small.text-muted / #[span(t) email]]
-          input.form-control(ld="username",placeholder="e.g., yourname@yourhost.com",
+          input.form-control(aria-label="Account Name",ld="username",placeholder="e.g., yourname@yourhost.com",
           disabled,value="")
           .float-right.text-success.d-none(ld="is-verified") #[+i.i-check] #[span(t) verified]
           .float-right.text-danger.d-none(ld="not-verified") #[+i.i-alert.text-sm] #[small(t) unverified]

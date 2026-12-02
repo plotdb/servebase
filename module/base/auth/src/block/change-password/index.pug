@@ -10,8 +10,8 @@ div
         .form-group
           label(t) old
           //- https://goo.gl/9p2vKq Chrome complains if no type text username field provided.
-          input.d-none(name="username",type="text",autocomplete="username")
-          input.form-control(name="oldpasswd",type="password",autocomplete="current-password")
+          input.d-none(aria-label="username",name="username",type="text",autocomplete="username")
+          input.form-control(aria-label="Old Password",name="oldpasswd",type="password",autocomplete="current-password")
           .invalid-feedback(t) nomatch
       ._sudo-col
         .form-group
@@ -24,7 +24,7 @@ div
       .col-md-8
         .form-group
           label(t) new
-          input.form-control(name="newpasswd1",type="password",autocomplete="new-password")
+          input.form-control(aria-label="New Password",name="newpasswd1",type="password",autocomplete="new-password")
           .invalid-feedback(t) weak
       .col-md-4
         .form-group.pt-2(data-node="passwd-bar1")
@@ -34,7 +34,7 @@ div
       .col-md-8
         .form-group
           label(t) again
-          input.form-control(name="newpasswd2",type="password",autocomplete="new-password")
+          input.form-control(aria-label="New Password Again",name="newpasswd2",type="password",autocomplete="new-password")
           .invalid-feedback(t) nomatch
         .btn.btn-primary.btn-block.mb-4.ld-ext-right(ld="update-password")
           span.mr-1(t) update
