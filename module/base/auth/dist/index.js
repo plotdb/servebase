@@ -145,6 +145,24 @@
         this.ui.loader.on();
         return auth.reset();
       },
+      renewPassword: function(type){
+        var that;
+        type == null && (type = 'force');
+        if (that = lc.renewing) {
+          return that;
+        }
+        if (!this._ldcvmgr) {
+          return Promise.resolve();
+        }
+        return lc.renewing = this._ldcvmgr.get({
+          name: "@servebase/auth",
+          path: "passwd-renew"
+        }, {
+          type: type
+        })['finally'](function(){
+          return lc.renewing = null;
+        });
+      },
       ensure: function(opt){
         opt == null && (opt = {});
         return this.get((opt.authedOnly = true, opt));
@@ -219,6 +237,11 @@
             e = e$;
             this$.fire('error', e);
             console.log(e);
+          }
+          if (g.passwordShouldRenew === 'force') {
+            this$.renewPassword('force')['catch'](function(e){
+              return this$.fire('error', e);
+            });
           }
           return lc.global;
         })['catch'](function(e){

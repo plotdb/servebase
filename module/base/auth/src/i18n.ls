@@ -15,6 +15,8 @@ i18n-resource =
     #failed-hint:
     "Account exists. Try login": "Account exists. Try login"
     "Password mismatched": "Password mismatched"
+    "Account or password incorrect": "Account or password incorrect"
+    "Password too weak": "Password too short"
     "login failed": "Login failed"
     "signup failed": "Signup failed"
     "Captcha failed": "Captcha failed"
@@ -95,6 +97,8 @@ i18n-resource =
     #failed-hint:
     "Account exists. Try login": "帳號存在，請改用登入"
     "Password mismatched": "密碼不符合"
+    "Account or password incorrect": "帳號或密碼錯誤"
+    "Password too weak": "密碼太短"
     "login failed": "登入失敗"
     "signup failed": "註冊失敗"
     "Captcha failed": "未通過真人驗證"

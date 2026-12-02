@@ -166,7 +166,7 @@ base-imp =
         .then (ret = {}) ~>
           (g) <~ @_auth.fetch!then _
           if !(type = ret.password-should-renew) => return g
-          <~ core.ldcvmgr.get {name: "@servebase/auth", path: "passwd-renew"}, {type} .then _
+          <~ @_auth.renew-password type .then _
           return g
         .finally ~> @ldld.off!; @_submitting = false
         .then (g) ~>
@@ -196,8 +196,11 @@ base-imp =
           # 1014: apply for a resource that already exists = account exists
           # id == 1012 = permission denied: usually for password incorrect
           # id == 1030 => password mismatched
+          # id == 1053 => 帳號或密碼錯誤 ( `policy.login.fail-reason: false`, 不說是哪個 )
           @_failed-hint-text = if id == 1014 => t("Account exists. try login")
           else if id in [1012 1030] => t("Password mismatched")
+          else if id == 1053 => t("Account or password incorrect")
+          else if id == 1031 => t("Password too weak")
           else if id in [1009 1010] => t("Captcha failed")
           else if id == 1041 => t("Resource issue")
           # 2FA: pending login expired, too many attempts, or too many failures on this account

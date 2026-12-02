@@ -3,9 +3,11 @@ require! <[passport-facebook]>
 require! <[passport-google-oauth20]>
 require! <[passport-line-auth]>
 require! <[@servebase/backend/aux @servebase/backend/throttle ./passwd ./mail ./activate]>
+make-log = require \./log
 
 (backend) <- ((f) -> module.exports = -> f.call {}, it) _
 {db,app,config,route,session} = backend
+log = make-log backend
 
 captcha = Object.fromEntries [[k,v] for k,v of config.captcha].map ->
   if it.0 == \enabled => [it.0, it.1] else [it.0, it.1{sitekey, enabled}]
@@ -23,6 +25,9 @@ if backend.config.{}policy.{}login.accept-signup? =>
 
 limit-session-amount = false
 
+# 要先改密碼才能用系統 ( 管理員建帳號或重設密碼 ). `config.authinfo.renewpw` 是舊的位置 ( migrate/003.sql 已搬到 system )
+renewpw = (u) -> !!(u?system?renewpw or u?config?authinfo?renewpw)
+
 # the last step of every login: log the user in, and tell frontend whether the password should be renewed.
 # with 2FA this runs only after the second factor passes ( see ./mfa ), so call it
 # only after `@mfa.gate` has said no second factor is needed.
@@ -34,10 +39,9 @@ login-done = ({req, user}) ->
       payload = {}
       # TODO we can add a policy to force update
       if span > 0 => payload <<< {password-due: span, password-should-renew: \suggest}
-      # TODO we may also do this before login and redirect user to a dedicate page,
-      #      so reload to skip won't work to skip this force check
-      # `config.authinfo.renewpw` 是舊的位置 ( migrate/003.sql 已搬到 system ), 還沒 migrate 的資料庫也能用
-      if user?system?renewpw or user?config?authinfo?renewpw => payload.password-should-renew = \force
+      # 重新整理也跳不過: 改完密碼前 /api 會回 1054, global 也會帶 passwordShouldRenew ( see below )
+      if renewpw user => payload.password-should-renew = \force
+      log req, \login, {method: user.method}
       payload
 
 @mfa = mfa = (require \./mfa) backend, {login: login-done}
@@ -94,8 +98,10 @@ get-user = ({username, password, method, detail, create, invite-token, cb, req})
           if limit-session-amount and ((r.[]rows.0 or {}).count or 1) > 1 => cb lderror(1004), null, {message: ''}
           else cb null, (user <<< {ip: aux.ip(req)})
     .catch (e) ->
-      if e and config.{}policy.{}login.logging =>
-        backend.log-security.info "login fail #method method #username eid #{e.id}/#{e.message}"
+      if e => log req, \login-fail, {method, username, eid: lderror.id(e) or 500}
+      # `policy.login.fail-reason: false`: 帳號不存在與密碼錯誤都回 1053, 不讓人試出哪些帳號存在
+      if lderror.id(e) in [1012 1030 1034] and config.{}policy.{}login.fail-reason == false =>
+        return cb lderror(1053), false
       # 1012: permission denied;  1004: quota exceeded(won't hit here?)
       # 1000: user not login; 1034: user not found; 1015: bad param; 1043: token required
       # 1052: account not activated ( see ./activate )
@@ -195,6 +201,8 @@ strategy = do
   production: backend.production
   ip: aux.ip(req)
   user: if req.user => req.user{key, config, plan, displayname, verified, username, staff} else {}
+  # 重新整理後前端靠這個再跳出改密碼的視窗
+  password-should-renew: if renewpw(req.user) => \force else undefined
   captcha: captcha
   oauth: oauth
   policy: policy
@@ -274,6 +282,7 @@ inject-invite-token = (req, res, next) ->
             if ret => return res.redirect \/auth?mfa-required
             (e) <- req.logIn u, _
             if e => return next e
+            log req, \login, {method: name}
             res.redirect \/auth?oauth-done
           .catch next
       )(req, res, next)
@@ -301,21 +310,31 @@ app.use backend.session.middleware(express-session {
     path: \/
     httpOnly: true
     maxAge: config.session.max-age
+    # auto: https ( 經 nginx 時看 X-Forwarded-Proto ) 才加 Secure, 本機 http 開發不受影響
+    secure: if config.session.secure? => config.session.secure else \auto
+    # lax: 別站的 POST 不帶 session. 第三方登入是 GET 導回, 金流回呼走 /ext ( 不經 session ), 都不受影響
+    sameSite: config.session.same-site or \lax
   } <<< (if config.session.include-sub-domain => {domain: ".#{config.domain}"} else {})
 })
 app.use passport.initialize!
 app.use passport.session!
 
+# 要先改密碼: /api/auth 以外的 api 都回 1054. 頁面照常回, 前端看 global 的 passwordShouldRenew 跳出改密碼視窗
+app.use (req, res, next) ->
+  if !renewpw(req.user) or !/^\/api\//.test(req.path) or /^\/api\/auth\//.test(req.path) => return next!
+  next lderror 1054
+
 route.auth
   ..post \/signup, throttle.kit.signup, backend.middleware.captcha, (req, res, next) ~>
     # config skipped here to prevent var shadowing of the global config object
     {username,displayname,password,invite-token} = req.body{username,displayname,password,invite-token}
-    if !username or !displayname or password.length < 8 => return next(lderror 400)
+    if !username or !displayname => return next(lderror 400)
     if "#displayname".length > 64 => return next(lderror 400)
     # users.config 不收用戶自己傳的 ( req.body.config ), 新帳號一律從空的開始
-    db.user-store.create {username, password, invite-token} <<< {
-      method: \local, detail: {displayname}, config: {}
-    }
+    db.user-store.check-password password
+      .then -> db.user-store.create {username, password, invite-token} <<< {
+        method: \local, detail: {displayname}, config: {}
+      }
       .then (user) ~>
         # here we use the global config object.
         if config.{}policy.{}login.skip-verify => return user
@@ -326,11 +345,12 @@ route.auth
             backend.log-mail.error {err}, "send mail verification mail failed (#username)".red
           .then -> user
       .then (user) !->
+        log req, \signup, {target: user.key}
         req.login user, (err) !-> if err => next(err) else res.send {}
       .catch (e) !->
         # 1052: 管理員代建、還沒啟用的帳號. 前端提示用戶去收啟用信 ( 或重寄 )
         # 1015: email 格式不對或太長
-        if lderror.id(e) in [1004 1014 1015 1040 1043 1052] => return next(e)
+        if lderror.id(e) in [1004 1014 1015 1031 1040 1043 1052] => return next(e)
         console.error e
         next(lderror 403)
   ..post \/login, throttle.kit.login, backend.middleware.captcha, (req, res, next) ->
@@ -342,7 +362,9 @@ route.auth
       .then (payload) -> res.send payload
       .catch next
     )(req, res, next)
-  ..post \/logout, (req, res) -> req.logout(!-> res.send!)
+  ..post \/logout, (req, res) ->
+    if req.user => log req, \logout
+    req.logout(!-> res.send!)
 
 route.auth.put \/user, aux.signedin, backend.middleware.captcha, (req, res, next) ->
   [displayname, description, title, tags] = [{k,v} for k,v of req.body{displayname, description, title, tags}]
@@ -356,8 +378,9 @@ route.auth.put \/user, aux.signedin, backend.middleware.captcha, (req, res, next
     .then -> res.send!
 
 route.auth.post \/user/delete, aux.signedin, backend.middleware.captcha, (req, res) ~>
-  if !(req.user and req.user.key) => return lderror.rejrect 400
+  if !(req.user and req.user.key) => return lderror.reject 400
   <- @user.delete {key: req.user.key} .then _
+  log req, \user-delete
   <- req.logout _
   res.send!
 

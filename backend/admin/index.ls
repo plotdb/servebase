@@ -49,11 +49,10 @@ route.post \/user/, (req, res) ->
   if !password =>
     return backend.auth.activate.create {req, username, displayname, by: req.user.key}
       .then -> res.send it
-  if password.length < 8 => return lderror.reject 400
-  # TODO verify password based on customized rules, if needed.
   detail = {username, displayname}
   method = \local
-  db.user-store.create {username, password, method, detail, config: {}, system: {renewpw: true}}
+  db.user-store.check-password password
+    .then -> db.user-store.create {username, password, method, detail, config: {}, system: {renewpw: true}}
     .then ->
       delete it.password
       res.send it
@@ -69,9 +68,9 @@ route.post \/user/:key/activate, aux.validate-key, (req, res) ->
 
 route.post \/user/:key/password, aux.validate-key, (req, res) ->
   key = +req.params.key
-  if !(password = req.body.password) or password.length < 8 => return lderror.reject 400
-  # TODO verify password based on customized rules, if needed.
-  db.query "select password from users where key = $1", [key]
+  password = req.body.password
+  db.user-store.check-password password
+    .then -> db.query "select password from users where key = $1", [key]
     .then ({rows}) -> if !rows or !rows.0 => return lderror.reject 404
     .then -> db.user-store.hashing password, true, true
     .then (pw-hashed) ->

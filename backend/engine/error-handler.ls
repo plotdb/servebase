@@ -6,6 +6,10 @@ require! <[fs path lderror @plotdb/suuid ./aux]>
 # `type` is set by these packages, so other 4xx / 5xx errors in our code won't match.
 body-parser-errors = <[encoding.unsupported charset.unsupported entity.too.large parameters.too.many]>
 
+# 存取被拒: 沒登入、沒權限、email 沒驗證、被限流、IP 不允許、要先改密碼.
+# 跟登入紀錄一樣是帳號安全事件, 開 `policy.login.logging` 才寫進 security log
+denied-ids = [401 403 1000 1012 1021 1024 1049 1051 1054]
+
 # page for 404 of non-API urls: `static/err/404.html` of the frontend root, if the site has one.
 # a real 404 instead of 490: search engines read 490 as "blocked", and since every 490 page has
 # the same content, missing urls are also reported as duplicates of each other.
@@ -81,6 +85,11 @@ handler = (err, req, res, next) ->
       catch _e
     err.uuid = suuid!
     err <<< {_detail}
+    if lderror.id(err) in denied-ids and backend.config?policy?login?logging =>
+      backend.log-security.info(
+        {event: \denied, eid: err.id, method: req.method, uuid: err.uuid} <<< _detail
+        "auth denied"
+      )
     # log every single error except those will be logged below ( has id + log = true )
     if backend.config.log.all-error and !(lderror.id(err) and err.log) =>
       backend.log-error.debug(

@@ -364,12 +364,7 @@ baseImp = {
             if (!(type = ret.passwordShouldRenew)) {
               return g;
             }
-            return core.ldcvmgr.get({
-              name: "@servebase/auth",
-              path: "passwd-renew"
-            }, {
-              type: type
-            }).then(function(){
+            return this$._auth.renewPassword(type).then(function(){
               return g;
             });
           });
@@ -415,11 +410,15 @@ baseImp = {
             ? t("Account exists. try login")
             : id === 1012 || id === 1030
               ? t("Password mismatched")
-              : id === 1009 || id === 1010
-                ? t("Captcha failed")
-                : id === 1041
-                  ? t("Resource issue")
-                  : t(this$._tab + " failed");
+              : id === 1053
+                ? t("Account or password incorrect")
+                : id === 1031
+                  ? t("Password too weak")
+                  : id === 1009 || id === 1010
+                    ? t("Captcha failed")
+                    : id === 1041
+                      ? t("Resource issue")
+                      : t(this$._tab + " failed");
           this$.info(this$._tab + "-failed");
           this$._failedHint = true;
           this$.view.render();

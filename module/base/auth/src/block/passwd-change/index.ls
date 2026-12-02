@@ -11,6 +11,7 @@ module.exports =
           weak: "password too weak"
           min: "8 characters minimal"
           mismatch: "password not matched"
+        no_reused: "recently used passwords not allowed"
         setup: "Set Password"
         hint: [
           "Good password should be long enough ( at least 10 chars ). Prevent using your name, phone number or your birthday as password."
@@ -48,6 +49,7 @@ module.exports =
           min: "至少八個字元"
           weak: "密碼太弱了"
           mismatch: "兩組密碼不相符"
+        no_reused: "不能使用近期用過的密碼"
         setup: "設定密碼"
         hint: [
           "好的密碼至少要夠長 ( 至少十個字 )。請不要用姓名、電話或生日當您的密碼。"
@@ -76,7 +78,7 @@ module.exports =
           desc: "您所使用的密碼重設連結無效。"
         "reset page": "密碼重設頁"
         "send again": "再寄一次"
-  init: ({ctx}) ->
+  init: ({ctx, t}) ->
     ({core}) <~ servebase.corectx _
     <~ core.init!then _
     {auth, loader, ldcvmgr, captcha, error} = core
@@ -101,6 +103,9 @@ module.exports =
           .catch (e) ->
             # 403: 連結無效或過期 ( 送出時多給的時間也過了 ), 請用戶再寄一次
             if lderror.id(e) == 403 => return ldcvmgr.get \invalid
+            # 1031: 太短, 1036: 跟近期用過的密碼相同 ( `policy.password.check-unused` )
+            if lderror.id(e) == 1031 => return ldnotify.send \danger, t(\enter.weak)
+            if lderror.id(e) == 1036 => return ldnotify.send \danger, t(\no_reused)
             console.log e
             error e
 

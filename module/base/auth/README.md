@@ -260,8 +260,13 @@ engine/auth.ls. API endpoints:
 ### Common Errors
 
  - 1015 - bad parameters
- - 1012 - permission denied
+ - 1012 - permission denied ( wrong password at login )
+ - 1030 - password mismatched ( wrong old password when changing it )
+ - 1031 - password too short ( see `policy.password.min-length` )
  - 1034 - user not found
+ - 1036 - recently used password ( see `policy.password.check-unused` )
+ - 1053 - username or password incorrect, without telling which ( `policy.login.fail-reason: false` )
+ - 1054 - password renewal required ( `system.renewpw` ): any `/api` outside `/api/auth` until the password is changed
  - 500 - internal server error
 
 
@@ -341,11 +346,38 @@ Notes:
 `/me/settings/` is used as the link to users' setting pages. This should be configurable (TODO)
 
 
-## config (TBD)
+## config
 
- - session cookie age
- - username pattern ( email? )
- - password pattern
+`config.session`:
+
+ - `max-age`: session cookie age.
+ - `secure`: `Secure` flag of the session cookie. default `auto`: set when the request is https
+   ( behind nginx, from `X-Forwarded-Proto` ), so plain http in development still works.
+ - `same-site`: default `lax`, so cross-site POSTs don't carry the session. oauth callbacks are
+   top-level GET redirects and payment callbacks go to `/ext` ( no session ), so neither is affected.
+
+`config.policy.login`:
+
+ - `logging`: write account security events to the security log ( `backend.log-security` ), each
+   with `event`, `ip` and `user` ( user key ): `login`, `login-fail` ( with `method`, `username`, `eid` ),
+   `logout`, `signup`, `passwd-change`, `passwd-change-fail`, `passwd-reset-request`, `passwd-reset`,
+   `activate`, `user-delete`, and `denied` ( 401 / 403 / 1000 / 1012 / 1021 / 1024 / 1049 / 1051 / 1054,
+   from the error handler, with `eid`, `method`, `url` ).
+ - `fail-reason`: default true. `false` hides whether an account exists: wrong password and unknown
+   user both return `1053` at login, and forgot-password on an unknown email replies as if the mail
+   was sent. signup still returns `1014` for an existing account.
+
+`config.policy.password`:
+
+ - `min-length`: default 8. checked at signup, password change, reset, activation and admin
+   create / set password. the frontend hints still say 8, update them if you raise it.
+ - `check-unused`: `all` checks every change against recent passwords ( see `track` ); `renew` only
+   renewals ( `renew` flag from `passwd-renew` ) and forgot-password resets.
+ - `track`, `renew`: see `user-store`.
+
+`system.renewpw` ( admin created the account or reset the password ): login returns
+`passwordShouldRenew: 'force'`, and so does the global payload, so a reload opens `passwd-renew`
+again ( `auth.renewPassword` ). Until the password is changed, `/api` outside `/api/auth` returns `1054`.
 
 
 ## Authpanel Construction

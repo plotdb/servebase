@@ -1,6 +1,23 @@
 ## master
 
  - features:
+   - `@servebase/auth` account security ( see `module/base/auth/README.md` -> config ):
+     - `policy.login.logging` now logs structured security events ( login, login-fail, logout,
+       signup, password change / reset, activate, user-delete ) with ip and user key, and the error
+       handler logs access denials ( 401 / 403 / 1000 / 1012 / 1021 / 1024 / 1049 / 1051 / 1054 ).
+     - `policy.login.fail-reason: false` returns lderror `1053` for both unknown user and wrong
+       password, and forgot-password no longer reveals unknown emails. authpanel shows
+       "account or password incorrect".
+     - `policy.password.min-length` ( default 8 ) via `user-store.checkPassword`, now applied to every
+       path that sets a user chosen password: signup, change, forgot-password reset ( wasn't checked ),
+       activation, admin create / set password.
+     - forgot-password reset also checks `policy.password.check-unused` ( `renew` or `all` ).
+     - `system.renewpw` is enforced on the server: `/api` outside `/api/auth` returns `1054` until the
+       password is changed, and the global payload carries `passwordShouldRenew` so reloading opens
+       `passwd-renew` again ( `auth.renewPassword()` ). changing the password clears it in the session too.
+     - session cookie: `secure: 'auto'` and `sameSite: 'lax'` by default ( `config.session.secure`,
+       `config.session.same-site` ).
+     - needs lderror ^2.4.10 for the messages of `1053` / `1054` ( ids work without it ).
    - `npm run nginx-build -- <env> [base] [cfg] [out]` ( `config/tool/build` ) generates a nginx
      config from `config/<base>/nginx/<cfg>.ngx` + `<env>.yaml` into `config/gen/nginx/<out>`
      ( default `<cfg>.ngx` ), from any working directory. `config/base/build` is deprecated
@@ -22,6 +39,9 @@
      then goes to the next field ( `displayname` in signup if empty, otherwise `password` ).
 
  - fixes:
+   - logrotate template: `size 20M` overrode `daily` ( the later one wins ), so logs rotated only
+     past 20M and quiet sites never rotated. now `maxsize 20M`: daily, or earlier when over 20M.
+   - signup without a password threw instead of returning an error.
    - nginx template: the `/intl/<lng>/` rewrite in `@apiserver` captured `lng` with a greedy `.*`,
      so `/intl/en/m/3/` became `lng = en/m/3` and path `/`: a request under `/intl/<lng>/` with more
      than one segment after `lng` that falls through to the backend got the wrong path and an

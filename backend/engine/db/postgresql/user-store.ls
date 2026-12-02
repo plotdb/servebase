@@ -9,6 +9,7 @@ user-store = (opt = {}) ->
     login: (@config.policy or {}).login or {}
     password: pw = (@config.policy or {}).password or {}
   pw.renew = if !pw.renew or isNaN(pw.renew) => 0 else (+pw.renew >?= 1)
+  pw.min-length = if !pw.min-length or isNaN(pw.min-length) => 8 else (+pw.min-length >?= 1)
   if typeof(pw.track) == \object =>
     pw.track.day = if !pw.track.day or isNaN(pw.track.day) => 0 else (+pw.track.day >?= 1)
     pw.track.count = if !pw.track.count or isNaN(pw.track.count) => 0 else (+pw.track.count >?= 1)
@@ -32,6 +33,12 @@ user-store.prototype = Object.create(Object.prototype) <<< do
     if @pepper.current and (p = @pepper.keys[@pepper.current]) => opts.secret = Buffer.from p
     (hash) <~ argon2.hash pw, opts .then _
     if @pepper.current => "#{ @pepper.current }:#hash" else hash
+
+  # 用戶自己設的密碼都要過這關 ( 註冊、改密碼、重設、啟用 ). 太短回 1031, 超過 hashing 截斷的長度回 1015.
+  check-password: (password) ->
+    if typeof(password) != \string or password.length < @policy.password.min-length => return lderror.reject 1031
+    if password.length > 1024 => return lderror.reject 1015
+    Promise.resolve!
 
   compare: (password='', hash) ->
     m = /^([^:]+):(\$argon2id\$.+)$/.exec hash

@@ -1,3 +1,16 @@
+ - `@servebase/auth` account security
+   - accounts with `system.renewpw` ( admin created or reset password ) can no longer use `/api`
+     outside `/api/auth` before changing the password ( lderror `1054` ). if a project calls its
+     own apis on boot, they fail until the password is changed; `passwd-renew` opens by itself.
+   - session cookie now has `SameSite=Lax`, and `Secure` on https. check that nginx sends
+     `X-Forwarded-Proto` ( the template does, in `@apiserver` ), and that nothing relies on the
+     session in a cross-site POST ( payment callbacks under `/ext` don't ). set
+     `config.session.same-site` / `secure` to override.
+   - frontend checks of password length remain 8; update them if you raise `policy.password.min-length`.
+   - frontend: rebuild / redeploy `@servebase/auth` ( new `auth.renewPassword`, 1053 / 1031 messages ).
+ - logrotate template
+   - each server has its own generated copy in `/etc/logrotate.d/`. replace `size 20M` with
+     `maxsize 20M` there too ( or regenerate it ), then check with `logrotate -d <file>`.
  - nginx `/intl/<lng>/` rewrite
    - each project has its own copy of the nginx template ( `config/base/nginx/config.ngx`, and
      often `config/web/nginx/*.ngx` ), so merging does not fix it. find the line in `@apiserver`

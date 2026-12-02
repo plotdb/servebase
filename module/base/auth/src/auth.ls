@@ -69,6 +69,14 @@ auth.prototype = Object.create(Object.prototype) <<< do
     @ui.loader.on!
     auth.reset!
 
+  # 改密碼的視窗只開一個: 登入後 ( see base-imp ) 與 fetch 拿到 passwordShouldRenew ( 重新整理 ) 都走這裡.
+  # 要強制改密碼時, 後端在改完前對 /api/auth 以外的 api 都回 1054.
+  renew-password: (type = \force) ->
+    if lc.renewing => return that
+    if !@_ldcvmgr => return Promise.resolve!
+    lc.renewing = @_ldcvmgr.get {name: "@servebase/auth", path: "passwd-renew"}, {type}
+      .finally -> lc.renewing = null
+
   # ensure user is authed. shorthand and for readbility for auth.get({authed-only:true})
   ensure: (opt = {}) -> @get(opt <<< {authed-only: true})
 
@@ -138,6 +146,9 @@ auth.prototype = Object.create(Object.prototype) <<< do
         catch e
           # error after data fetched. prompt, but still return global
           @fire \error, e; console.log e
+        # 不等視窗關掉: passwd-renew 自己也會呼叫 fetch
+        if g.password-should-renew == \force =>
+          @renew-password \force .catch (e) ~> @fire \error, e
         return lc.global
 
       .catch (e) ~>

@@ -1,5 +1,6 @@
 require! <[crypto lderror]>
 require! <[@servebase/backend/aux @servebase/backend/throttle]>
+make-log = require \./log
 
 # 啟用管理員代建的帳戶 ( users.system.pending ).
 #
@@ -14,6 +15,7 @@ require! <[@servebase/backend/aux @servebase/backend/throttle]>
 (backend) <- ((f) -> module.exports = -> f it) _
 
 {db,config,route} = backend
+log = make-log backend
 
 mdw = throttle: throttle.kit.login, captcha: backend.middleware.captcha
 
@@ -86,9 +88,9 @@ route: ->
   route.auth.post \/activate/:token, mdw.throttle, mdw.captcha, (req, res) ->
     token = req.params.token
     password = "#{(req.body or {}).password or ''}"
-    if password.length < 8 => return lderror.reject 1031
     lc = {}
-    db.user-store.hashing password
+    db.user-store.check-password password
+      .then -> db.user-store.hashing password
       .then (hash) ->
         lc.hash = hash
         # 用掉 token 與檢查有效是同一個 query, 同一個 token 只會有一個 request 成功
@@ -103,5 +105,8 @@ route: ->
       .then (user) ->
         # 帳號已經不是 pending ( 例如管理員直接設了密碼 )
         if !user => return lderror.reject 403
+        lc.user = user
         db.user-store.password-track {user, hash: lc.hash}
-      .then -> res.send!
+      .then ->
+        log req, \activate, {target: lc.user.key}
+        res.send!
