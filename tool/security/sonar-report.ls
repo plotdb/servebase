@@ -387,7 +387,8 @@ render = ({component, gate, m, history, qualities, examples, top, dup, security,
   #full
   </body></html>
   """
-  name = args.1 or "sonar-report-#key-#date"
+  # project keys may contain `:` ( e.g. `grantdash:v2` ), not safe in file names
+  name = args.1 or "sonar-report-#{key.replace(/[^\w.-]+/g, '-')}-#date"
   fs.write-file-sync "#name.html", html
   console.log "html: #name.html"
   chrome = process.env.CHROME or [
