@@ -223,8 +223,10 @@ npm-audit = ->
       {dir, summary: json.{}metadata.vulnerabilities or {}, list}
 
 trivy = ->
-  # same exclusions as `npm run trivy`: never read private config
-  args = <[fs --scanners vuln,secret --format json --quiet --skip-dirs node_modules --skip-dirs config/private --skip-files *.log .]>
+  # same exclusions as `npm run trivy`: never read private config.
+  # `static/assets/lib` holds copies of node_modules packages ( fedep ), already covered by package-lock;
+  # scanning it reports lockfiles of bundled examples ( e.g. jsoneditor/examples ) that never run
+  args = <[fs --scanners vuln,secret --format json --quiet --skip-dirs node_modules --skip-dirs config/private --skip-dirs **/static/assets/lib --skip-files *.log .]>
   if which(\trivy) => out = run \trivy, args
   else if (run(\docker, <[images -q aquasec/trivy]>) or '').trim! =>
     out = run \docker, [\run \--rm \-v "#root:/src" \-w \/src \aquasec/trivy] ++ args
