@@ -96,6 +96,7 @@ module.exports = do
       # or `invite` to accept new signup by invitation code.
       accept-signup: true
       logging: false # log logging failure attempt in server log if true.
+      fail-reason: false   # true to provide code of detail fail reason; otherwise use generic reason.
       oauth-default-verified: false # consider oauth accounts verified by default
     # password renew policy
     password:
