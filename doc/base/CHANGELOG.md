@@ -41,6 +41,9 @@
  - fixes:
    - logrotate template: `size 20M` overrode `daily` ( the later one wins ), so logs rotated only
      past 20M and quiet sites never rotated. now `maxsize 20M`: daily, or earlier when over 20M.
+   - logrotate template: rotated files are moved to `datedir`, out of reach of `rotate`, so archives
+     were never deleted. new required parameter `keepdays`: archives older than that are deleted
+     after each rotation.
    - signup without a password threw instead of returning an error.
    - nginx template: the `/intl/<lng>/` rewrite in `@apiserver` captured `lng` with a greedy `.*`,
      so `/intl/en/m/3/` became `lng = en/m/3` and path `/`: a request under `/intl/<lng>/` with more

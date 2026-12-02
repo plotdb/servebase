@@ -11,6 +11,8 @@
  - logrotate template
    - each server has its own generated copy in `/etc/logrotate.d/`. replace `size 20M` with
      `maxsize 20M` there too ( or regenerate it ), then check with `logrotate -d <file>`.
+   - new required parameter `keepdays` in your logrotate yaml ( e.g. `keepdays: 730` ): archives in
+     `datedir` older than that are deleted after each rotation. generating without it fails.
  - nginx `/intl/<lng>/` rewrite
    - each project has its own copy of the nginx template ( `config/base/nginx/config.ngx`, and
      often `config/web/nginx/*.ngx` ), so merging does not fix it. find the line in `@apiserver`
