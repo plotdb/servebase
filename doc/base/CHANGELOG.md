@@ -22,6 +22,9 @@
      then goes to the next field ( `displayname` in signup if empty, otherwise `password` ).
 
  - fixes:
+   - sonarqube: `backend/base/sample.ls` generates test tokens / ids with `crypto.randomBytes`
+     instead of `Math.random` ( S2245 ); `backend/engine/localctl.ls` drops the `catch e` +
+     bare `null` blocks ( S905 ); `@servebase/consent` tos footer `justify-content: cneter` typo.
    - nginx template: the `/intl/<lng>/` rewrite in `@apiserver` captured `lng` with a greedy `.*`,
      so `/intl/en/m/3/` became `lng = en/m/3` and path `/`: a request under `/intl/<lng>/` with more
      than one segment after `lng` that falls through to the backend got the wrong path and an

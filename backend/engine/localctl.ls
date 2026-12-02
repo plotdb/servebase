@@ -41,14 +41,8 @@ module.exports = (backend) ->
     if server => return res!
     sock = path.join(backend.root, '.localctl.sock')
     # remove stale socket file from previous run, if any
-    try
-      fs.unlink-sync sock
-    catch e
-      null
+    try fs.unlink-sync sock
     server := app.listen sock, ->
-      try
-        fs.chmod-sync sock, 8~600
-      catch e
-        null
+      try fs.chmod-sync sock, 8~600
       backend.log-server.info "local control channel on #sock"
       res!

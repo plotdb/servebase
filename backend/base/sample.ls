@@ -1,4 +1,4 @@
-require! <[lderror @servebase/backend/throttle @servebase/backend/aux]>
+require! <[crypto lderror @servebase/backend/throttle @servebase/backend/aux]>
 (backend, {api, app}) <- (->module.exports = it)  _
 {config, db} = backend
 
@@ -77,7 +77,7 @@ app.get \/trigger-notify, (req, res, next) ->
     recipients: recipients
     name: name if !req.query.default
     payload: payload
-    params: {name, email, token: Math.random!toString(36)substring(2)}
+    params: {name, email, token: crypto.randomBytes(8).toString(\hex)}
     batch-size: 1
   }
     .then -> res.send "mail request sent to #email"
@@ -88,7 +88,7 @@ app.get \/audit-test, (req, res, next) ->
     return lderror.reject 1020
   <- db.query-audit """
   insert into consent (consent_id, owner, ip) values ($1,$2,$3)
-  """, [Math.random!toString(36)substring(2), 11, ''], {
+  """, [crypto.randomBytes(8).toString(\hex), 11, ''], {
     audit: atomic: true, req: req
   } .then _
   console.log "[dev] test audited."
