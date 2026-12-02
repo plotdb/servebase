@@ -6,7 +6,7 @@
   +scope("password-reset"): form.form.text-left
     .from-group
       p(t) enter
-      input.form-control.form-control-lg(ld="email",name="email",placeholder="e.g, me@someurl.com")
+      input.form-control.form-control-lg(aria-label="email",ld="email",name="email",placeholder="e.g, me@someurl.com")
       .invalid-feedback(t) invalid
       .btn.btn-success.btn-block.btn-lg.mt-2.disabled(ld="submit",t) send
     br

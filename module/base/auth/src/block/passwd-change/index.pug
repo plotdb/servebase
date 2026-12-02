@@ -7,11 +7,11 @@
     form#password-reset.form.text-left.m-auto(method="POST")
       .from-group.mb-3
         label(t) enter.new
-        input.form-control(name="password",type="password",t,t-placeholder="enter.min")
+        input.form-control(aria-label="Enter new password",name="password",type="password",t,t-placeholder="enter.min")
         .invalid-feedback(t) enter.weak
       .from-group.mb-3
         label(t) enter.again
-        input.form-control(name="confirm",type="password",placeholder="")
+        input.form-control(aria-label="Type it again",name="confirm",type="password",placeholder="")
         .invalid-feedback(t) enter.mismatch
       input.btn.btn-success.btn-block.mt-2.disabled(ld="submit",type="button",t,t-value="setup")
       br

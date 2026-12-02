@@ -14,17 +14,17 @@ div
       .content.my-1(ld="content",style="word-break:break-all")
       div(ld="update")
         .position-relative
-          textarea.form-control.mb-2(rows="4",ld="input preview off")
+          textarea.form-control.mb-2(rows="4",ld="input preview off",aria-label="comment")
           .w-100.bg-light.rounded.mb-2.p-3.d-none(ld="preview panel",style="min-height:200px")
         .d-flex
           .flex-grow-1.d-flex.align-items-center
             .d-flex.align-items-center.text-sm.text-muted.mr-4.clickable.no-select(ld="use-markdown")
-              input.mr-1.clickable(type="checkbox",ld="check")
+              input.mr-1.clickable(type="checkbox",ld="check",aria-label="Enable Markdown")
               div(ld="label", t) 啟用 Markdown 語法
               //-div ( #[a(href="#") 語法說明] )
             .d-none(ld="if-markdown")
               .d-flex.align-items-center.text-sm.text-muted.mr-4.clickable(ld="toggle-preview")
-                input.mr-1(type="checkbox",ld="check")
+                input.mr-1(type="checkbox",ld="check",aria-label="Preview")
                 div(ld="label", t) 預覽
           div
             .btn.btn-sm.btn-outline-secondary.ld.ld-ext-right.mr-2(
@@ -35,16 +35,16 @@ div
     .mr-2(style="width:3.25em"): .aspect-ratio.ratio-1by1.rounded.bg-dark.w-100.bg-cover(ld="avatar")
     .media-body
       .position-relative
-        textarea.form-control.mb-2(rows="4",ld="input preview off")
+        textarea.form-control.mb-2(rows="4",ld="input preview off",aria-label="comment")
         .w-100.bg-light.rounded.mb-2.p-3.d-none(ld="preview panel",style="min-height:200px")
       .d-flex
         .flex-grow-1.d-flex.align-items-center
           .d-flex.align-items-center.text-sm.text-muted.mr-4.clickable.no-select(ld="use-markdown")
-            input.mr-1.clickable(type="checkbox",ld="check")
+            input.mr-1.clickable(type="checkbox",ld="check",aria-label="Enable Markdown")
             div(ld="label", t) 啟用 Markdown 語法
             //-div ( #[a(href="#") 語法說明] )
           .d-none(ld="if-markdown")
             .d-flex.align-items-center.text-sm.text-muted.mr-4.clickable(ld="toggle-preview")
-              input.mr-1(type="checkbox",ld="check")
+              input.mr-1(type="checkbox",ld="check",aria-label="Preview")
               div(ld="label", t) 預覽
         div: .btn.btn-outline-secondary.ld.ld-ext-right(ld="submit") #[span(t) 送出留言] #[.ld.ld-spinner.ld-spin]

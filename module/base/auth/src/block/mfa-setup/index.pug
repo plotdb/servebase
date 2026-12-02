@@ -19,12 +19,12 @@ div
     .row
       .col-md-6: .form-group
         label(t) setup.code
-        input.form-control(ld="code",autocomplete="one-time-code",inputmode="numeric",placeholder="000000")
+        input.form-control(aria-label="Verification Code",ld="code",autocomplete="one-time-code",inputmode="numeric",placeholder="000000")
         .invalid-feedback(t) invalid
       .col-md-6: .form-group(ld="need-password")
         label(t) setup.password
-        input.d-none(type="text",autocomplete="username")
-        input.form-control(ld="password",type="password",autocomplete="current-password")
+        input.d-none(type="text",autocomplete="username",aria-label="username")
+        input.form-control(aria-label="Current Password",ld="password",type="password",autocomplete="current-password")
         .invalid-feedback(t) nomatch
     .d-flex
       .btn.btn-outline-secondary.mr-2(ld="cancel",t) cancel
@@ -44,7 +44,7 @@ div
     .row
       .col-md-6: .form-group
         label(t) on.code
-        input.form-control(ld="verify-code",autocomplete="one-time-code")
+        input.form-control(aria-label="Verification Code",ld="verify-code",autocomplete="one-time-code")
         .invalid-feedback(ld="verify-feedback")
     .d-flex.flex-wrap
       .btn.btn-outline-secondary.mr-2.mb-2.ld-ext-right(ld="regen")
