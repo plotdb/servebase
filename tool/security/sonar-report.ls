@@ -13,6 +13,8 @@
 #   SONAR_PROPS - sonar properties file ( project key and rule exceptions ),
 #                 default the first `tool/security/*.properties`
 #   SONAR_EXCEPTIONS - doc explaining each exception, default `doc/*/security/sonarqube-exceptions.md`
+#   SONAR_DEP_EXCEPTIONS - dependency vulnerabilities evaluated and not fixed, as table rows
+#                 `| pkg, pkg | level | source | note |`, default `doc/*/security/dependency-exceptions.md`
 #   CHROME      - chrome / chromium binary for pdf. pdf is skipped if not found.
 #
 # output: <output name>.html / <output name>.pdf, default sonar-report-<project>-<date>
@@ -27,11 +29,12 @@ root = path.join path.dirname(__filename), '..', '..'
 find-first = (dir, test) ->
   try fs.readdir-sync(path.join root, dir).sort!filter(test).map(-> path.join dir, it).0
 propfile = process.env.SONAR_PROPS or find-first(\tool/security, -> /\.properties$/.exec(it))
-docfile = process.env.SONAR_EXCEPTIONS or (
+find-doc = (name) ->
   ((try fs.readdir-sync(path.join root, \doc)) or []).sort!
-    .map(-> "doc/#it/security/sonarqube-exceptions.md")
+    .map(-> "doc/#it/security/#name")
     .filter(-> fs.exists-sync path.join(root, it)).0
-)
+docfile = process.env.SONAR_EXCEPTIONS or find-doc(\sonarqube-exceptions.md)
+depdocfile = process.env.SONAR_DEP_EXCEPTIONS or find-doc(\dependency-exceptions.md)
 
 argv = process.argv.lsc or process.argv.slice(1)
 flags = argv.slice(1).filter -> /^--/.exec(it)
@@ -83,8 +86,19 @@ parse-doc = ->
       ret[m.1] = {title: m.2.trim!, items: [m.3.trim!]}
   ret
 
+# -------- dependency doc: evaluated, not fixed. table rows `| pkg, pkg | level | source | note |` --------
+parse-dep-doc = ->
+  if depdocfile => try lines = fs.read-file-sync(path.resolve root, depdocfile).toString!split \\n
+  (lines or [])
+    .map -> /^\|([^|]+)\|\s*(critical|high|moderate|low|info)\s*\|([^|]*)\|([^|]*)\|/.exec(it)
+    .filter -> it
+    .map (m) -> {pkgs: m.1.split(\,).map(-> it.trim!), level: m.2, source: m.3.trim!, note: m.4.trim!}
+
 props = parse-props!
 doc = parse-doc!
+depdoc = parse-dep-doc!
+evaluated = {}
+depdoc.map (r) -> r.pkgs.map -> evaluated[it] = true
 key = process.env.SONAR_KEY or props.key
 if !key =>
   console.log "project key not found: set SONAR_KEY, or SONAR_PROPS to a file with sonar.projectKey"
@@ -302,7 +316,8 @@ render = ({component, gate, m, history, qualities, examples, top, dup, security,
           more = if it.advisories.length > 3 => ["等 #{it.advisories.length} 項 advisory"] else []
           desc = it.advisories.slice(0, 3).map(-> "<a href='#{esc it.url}'>#{esc it.title}</a>") ++ more ++
             (if it.via.length => ["經由 #{it.via.map(-> "<code>#{esc it}</code>").join ', '}"] else [])
-          ["<span class='sev #{it.severity}'>#{it.severity}</span>", "<code>#{esc it.name}</code>#{if it.direct => '<br><small>直接依賴</small>' else ''}", desc.join('<br>'), esc it.fix]
+          fix = esc(it.fix) + (if evaluated[it.name] => '<br><small>已評估, 暫不處理</small>' else '')
+          ["<span class='sev #{it.severity}'>#{it.severity}</span>", "<code>#{esc it.name}</code>#{if it.direct => '<br><small>直接依賴</small>' else ''}", desc.join('<br>'), fix]
         ['', \nw]
       )
       "<h3>npm audit ( #{esc a.dir} ) <small>#sum</small></h3>#body"
@@ -319,10 +334,23 @@ render = ({component, gate, m, history, qualities, examples, top, dup, security,
         t.secrets.map -> [it.Severity, "<code>#{esc it.target}:#{it.StartLine}</code>", esc it.Title]
       )
       "<h3>trivy - 漏洞</h3>#v<h3>trivy - secret</h3>#s"
+    evaluation = if !depdoc.length => '' else """
+      <h3>已評估、暫不處理</h3>
+      <p class="note">說明取自 #{esc depdocfile}.</p>
+      #{table <[套件 等級 來源 評估]>, depdoc.map((r) -> [r.pkgs.map(-> "<code>#{esc it}</code>").join(', '), r.level, md(r.source), md(r.note)])}
+    """
+    # conclusion: high or above from either tool, and anything not yet evaluated
+    high = deps.audit.reduce(((a, b) -> a + +((b.summary or {}).critical or 0) + +((b.summary or {}).high or 0)), 0) +
+      ((t and t.vulns) or []).filter(-> it.Severity in <[CRITICAL HIGH]>).length
+    pending = [...new Set(deps.audit.flatMap (a) -> (a.list or []).filter(-> !evaluated[it.name]).map(-> it.name))]
+    conclusion = (if high => "<p class='bad'>有 #high 項 high 以上的依賴套件漏洞, 需處理.</p>" else "<p class='none'>沒有 high 以上的依賴套件漏洞.</p>") +
+      (if pending.length => "<p class='bad'>尚未評估: #{pending.map(-> "<code>#{esc it}</code>").join ', '}</p>" else '')
     """
     <h2>依賴套件</h2>
     <p class="note">SonarQube Community 不掃描依賴套件, 以下由 npm audit / trivy 另外檢查, 產生報告時即時執行.</p>
-    #{audit.join ''}#tv
+    #{audit.join ''}#tv#evaluation
+    <h3>結論</h3>
+    #conclusion
     """
 
   full = if !all => '' else """

@@ -26,6 +26,10 @@
      `tool/security/*.properties` and `doc/*/security/sonarqube-exceptions.md` ( override with
      `SONAR_PROPS` / `SONAR_EXCEPTIONS` / `SONAR_KEY` ). usage:
      `./node_modules/.bin/lsc tool/security/sonar-report.ls <token> [output name] [--full] [--no-deps]`
+     dependency vulnerabilities evaluated and not fixed are read from
+     `doc/*/security/dependency-exceptions.md` ( table rows `| pkg, pkg | level | source | note |`,
+     or `SONAR_DEP_EXCEPTIONS` ): marked in the npm audit table, listed in their own section, and the
+     conclusion counts high or above and lists packages not yet evaluated.
    - `npm run nginx-build -- <env> [base] [cfg] [out]` ( `config/tool/build` ) generates a nginx
      config from `config/<base>/nginx/<cfg>.ngx` + `<env>.yaml` into `config/gen/nginx/<out>`
      ( default `<cfg>.ngx` ), from any working directory. `config/base/build` is deprecated
