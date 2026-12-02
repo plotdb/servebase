@@ -8,13 +8,13 @@ user-store = (opt = {}) ->
   @policy =
     login: (@config.policy or {}).login or {}
     password: pw = (@config.policy or {}).password or {}
-  pw.renew = if !pw.renew or isNaN(pw.renew) => 0 else (+pw.renew >?= 1)
-  pw.min-length = if !pw.min-length or isNaN(pw.min-length) => 8 else (+pw.min-length >?= 1)
+  pw.renew = if !pw.renew or Number.isNaN(+pw.renew) => 0 else (+pw.renew >?= 1)
+  pw.min-length = if !pw.min-length or Number.isNaN(+pw.min-length) => 8 else (+pw.min-length >?= 1)
   if typeof(pw.track) == \object =>
-    pw.track.day = if !pw.track.day or isNaN(pw.track.day) => 0 else (+pw.track.day >?= 1)
-    pw.track.count = if !pw.track.count or isNaN(pw.track.count) => 0 else (+pw.track.count >?= 1)
+    pw.track.day = if !pw.track.day or Number.isNaN(+pw.track.day) => 0 else (+pw.track.day >?= 1)
+    pw.track.count = if !pw.track.count or Number.isNaN(+pw.track.count) => 0 else (+pw.track.count >?= 1)
   else
-    pw.track = {day: if !pw.track or isNaN(pw.track) => 0 else (+pw.track >?= 1)}
+    pw.track = {day: if !pw.track or Number.isNaN(+pw.track) => 0 else (+pw.track >?= 1)}
   # validate and cache pepper at init time so misconfiguration fails fast on startup
   @pepper = (@config?auth?pepper or {}){keys or {}, current or null}
   if @pepper.current and !@pepper.keys[@pepper.current]
@@ -140,7 +140,7 @@ user-store.prototype = Object.create(Object.prototype) <<< do
           .then (r) ~>
             if r and !(token = r.[]rows.0) => return lderror.reject 1043 # token required
             if !token => return
-            if token.ttl and (isNaN(ttl = new Date(token.ttl).getTime!) or ttl <= Date.now!) =>
+            if token.ttl and (Number.isNaN(ttl = new Date(token.ttl).getTime!) or ttl <= Date.now!) =>
               return lderror.reject 1043 # token expired. consider it as no token so token required
             detail = token.detail or {}
             if !detail.count => return
