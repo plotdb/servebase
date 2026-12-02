@@ -18,6 +18,14 @@
      - session cookie: `secure: 'auto'` and `sameSite: 'lax'` by default ( `config.session.secure`,
        `config.session.same-site` ).
      - needs lderror ^2.4.10 for the messages of `1053` / `1054` ( ids work without it ).
+   - `tool/security/sonar-report.ls`: security report ( html + pdf ) from a running SonarQube server -
+     ratings, history, security issues / hotspots, issues by rule, top files, duplication and rule
+     exceptions - with `npm audit` and `trivy` ( local binary or `aquasec/trivy` docker image ) run
+     at report time, since SonarQube Community has no dependency scanning. pdf via headless Chrome
+     ( `CHROME` ), no new dependency. the project key and exceptions come from the first
+     `tool/security/*.properties` and `doc/*/security/sonarqube-exceptions.md` ( override with
+     `SONAR_PROPS` / `SONAR_EXCEPTIONS` / `SONAR_KEY` ). usage:
+     `./node_modules/.bin/lsc tool/security/sonar-report.ls <token> [output name] [--full] [--no-deps]`
    - `npm run nginx-build -- <env> [base] [cfg] [out]` ( `config/tool/build` ) generates a nginx
      config from `config/<base>/nginx/<cfg>.ngx` + `<env>.yaml` into `config/gen/nginx/<out>`
      ( default `<cfg>.ngx` ), from any working directory. `config/base/build` is deprecated

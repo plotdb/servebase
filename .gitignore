@@ -51,3 +51,8 @@ context/shared
 # lockfile is what keeps the two in step - build against an `npm ci` tree and
 # what is deployed matches what it was compiled against. `.@root/` is excluded
 # above and stays runtime state.
+
+# security reports ( tool/security/sonar-report.ls, npm run trivy )
+sonar-report-*.html
+sonar-report-*.pdf
+trivy-report.html
