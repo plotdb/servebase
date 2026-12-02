@@ -8,16 +8,22 @@
     };
   })(function(backend){
     return function(req, event, o){
-      var ref$, ref1$, ref2$, ref3$;
+      var ref$, ref1$, ref2$, ip, hint, ref3$;
       o == null && (o = {});
       if (!(((ref$ = backend.config) != null && ((ref1$ = ref$.policy) != null && ((ref2$ = ref1$.login) != null && ref2$.logging))) && backend.logSecurity)) {
         return;
       }
-      return backend.logSecurity.info(import$({
+      ip = aux.clientIp(req);
+      hint = aux.ip(req);
+      return backend.logSecurity.info(import$(import$({
         event: event,
-        ip: aux.ip(req),
+        ip: ip,
         user: ((ref3$ = req.user) != null ? ref3$.key : void 8) || null
-      }, o), "auth " + event);
+      }, hint !== ip
+        ? {
+          ipHint: hint
+        }
+        : {}), o), "auth " + event);
     };
   });
   function import$(obj, src){

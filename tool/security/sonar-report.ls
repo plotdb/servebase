@@ -113,8 +113,8 @@ api = (url, params = {}) ->
     r.json!
 
 esc = -> "#{if it? then it else ''}".replace /[&<>"]/g, -> {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[it]
-# inline `code` in markdown text
-md = -> esc(it).replace /`([^`]+)`/g, '<code>$1</code>'
+# inline `code` and **bold** in markdown text
+md = -> esc(it).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
 grade = -> if it? => (<[A B C D E]>[Math.round(+it) - 1] or it) else \-
 file = (c) -> esc (c or '').replace(/^[^:]+:/, '').replace(/^_src4sonarqube\//, '')
 table = (head, rows, cls = []) ->

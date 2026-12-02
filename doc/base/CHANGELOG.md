@@ -51,6 +51,12 @@
      then goes to the next field ( `displayname` in signup if empty, otherwise `password` ).
 
  - fixes:
+   - throttle keys ( `throttle.key.ip` / `ip-user`, used by the signup / login kits ) used `aux.ip`,
+     which trusts client-supplied headers such as `cf-connecting-ip`: hitting the origin directly with a
+     different header each time bypassed the limits. now `aux.client-ip`. the auth security log records
+     `aux.client-ip` as `ip` too ( `ip-hint` keeps `aux.ip` when it differs ). behind Cloudflare this
+     needs nginx realip first, see migration-note.
+   - `tool/security/sonar-report.ls`: `**bold**` in exception / dependency notes.
    - logrotate template: `size 20M` overrode `daily` ( the later one wins ), so logs rotated only
      past 20M and quiet sites never rotated. now `maxsize 20M`: daily, or earlier when over 20M.
    - logrotate template: rotated files are moved to `datedir`, out of reach of `rotate`, so archives

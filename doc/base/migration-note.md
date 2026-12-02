@@ -1,3 +1,8 @@
+ - throttle uses `aux.client-ip`
+   - behind Cloudflare ( or any proxy other than the local nginx ), set up nginx realip **before**
+     deploying this: otherwise every request appears to come from a Cloudflare node, users behind the
+     same node share one counter, and the login / signup limits ( 20 / 10 per window ) can block
+     legitimate users. see `config/base/nginx/cloudflare-notice.md`.
  - `@servebase/auth` account security
    - accounts with `system.renewpw` ( admin created or reset password ) can no longer use `/api`
      outside `/api/auth` before changing the password ( lderror `1054` ). if a project calls its

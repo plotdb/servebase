@@ -64,10 +64,13 @@ throttle.store.prototype = Object.create(Object.prototype) <<< do
 throttle.reset = -> for factory in throttle.factories => factory.reset!
 throttle.factories = []
 
+# 用 `aux.client-ip`, 不用 `aux.ip`: 後者信任 `cf-connecting-ip` 等任何人都能帶的 header,
+# 直連源站換 header 就能繞過次數限制. 在 Cloudflare 後面要先設好 nginx realip,
+# 否則看到的都是 CF 節點 ip, 同一節點後的使用者會共用計數. see config/base/nginx/cloudflare-notice.md
 throttle.key = key =
-  ip: (req) -> "#{aux.ip req}:#{req.baseUrl}#{req.path}"
+  ip: (req) -> "#{aux.client-ip req}:#{req.baseUrl}#{req.path}"
   user: (req) -> "#{if req.user => req.user.key else 0}:#{req.baseUrl}#{req.path}"
-  ip-user: (req) -> "#{aux.ip req}:#{if req.user => req.user.key else 0}:#{req.baseUrl}#{req.path}"
+  ip-user: (req) -> "#{aux.client-ip req}:#{if req.user => req.user.key else 0}:#{req.baseUrl}#{req.path}"
 
 throttle.kit =
   signup:  throttle span: 10 * 60 * 1000, max-count: 10, delay-count:  5, delay: 400, key: key.ip
