@@ -51,6 +51,11 @@
      then goes to the next field ( `displayname` in signup if empty, otherwise `password` ).
 
  - fixes:
+   - `@plotdb/srcbuild` ^0.1.12 -> ^0.1.13: the view engine's first render after recompiling a `.pug`
+     newer than its `.view` lacked the pug helpers ( `md5`, `i18n`, `intlbase` ... ), so after a deploy
+     ( `git pull` may write a `.pug` after its `.view` ) the first request to such a page failed with
+     `md5 is not a function` ( lderror 1033, 490 page ). projects with a lockfile need to update it
+     ( `npm update @plotdb/srcbuild` ).
    - throttle keys ( `throttle.key.ip` / `ip-user`, used by the signup / login kits ) used `aux.ip`,
      which trusts client-supplied headers such as `cf-connecting-ip`: hitting the origin directly with a
      different header each time bypassed the limits. now `aux.client-ip`. the auth security log records
