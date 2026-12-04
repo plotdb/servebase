@@ -52,6 +52,9 @@ context/shared
 # what is deployed matches what it was compiled against. `.@root/` is excluded
 # above and stays runtime state.
 
+# local secrets ( e.g. temporary API tokens )
+.env
+
 # security reports ( tool/security/sonar-report.ls, npm run trivy )
 sonar-report-*.html
 sonar-report-*.pdf
