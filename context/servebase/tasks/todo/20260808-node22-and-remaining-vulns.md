@@ -16,7 +16,8 @@
 1. ~~re2~~ 已解決（2026/08/08）：curegex 0.1.0 支援 re2js（RE2 純 JS port），
    servebase 已改用 `curegex.tw.get('email', RE2JS)` 並移除 re2 依賴，
    native 編譯問題與 re2 的 moderate advisory 一併消失
-2. server 環境升 Node 22 LTS 後：volta pin node@22
+2. ~~volta pin node@22~~ 已完成（2026/12/04）：pin 22.23.4（內建 OpenSSL 3.5.9，支援 X25519MLKEM768），
+   prod 站都已是 22.23.4
 3. 剩餘 critical（都是 major bump，各需一輪測試）：
    - `i18next-fs-backend` → 2.6.7（測 i18n）
    - `argon2` → 0.45.1（測 auth 登入；順帶清掉舊 tar 那串 critical/high）

@@ -157,6 +157,14 @@
      locked cover ( local block `consent-cookie` ), asked only once per user
      ( recorded via `@servebase/consent` ).
 
+ - tweaks:
+   - volta: pin node 20.20.2 -> 22.23.4 ( bundles OpenSSL 3.5.9, so outgoing TLS can use the
+     post-quantum hybrid key exchange X25519MLKEM768 ). `engines` still says `>=20.0.0`.
+ - docs:
+   - `context/servebase`: password hashing is argon2id ( not bcrypt ); the RS256 JWT example in
+     `config.md` is marked as an example only, with a note to prefer HS256 when the same server
+     signs and verifies.
+
  - features:
    - `@servebase/auth`: account activation - admin creates an account for someone
      else, who then sets the password from a mail link. `backend.auth.activate.create`

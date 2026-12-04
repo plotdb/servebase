@@ -41,7 +41,7 @@ servebase 使用 npm workspaces 管理內部可重用模組，位於 `module/bas
 - 本地認證（email + password）
 - OAuth（Facebook, Google, Line）
 - Session 管理
-- 密碼雜湊（bcrypt）
+- 密碼雜湊（argon2id）
 
 #### 後端 API
 ```livescript

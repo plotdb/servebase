@@ -308,6 +308,9 @@ openssl rsa -in config/private/key/private.pem -pubout -out config/private/key/p
 ```
 
 ### 使用
+
+> 以下僅為示範, servebase 本身沒有用到 RSA / RS256. RSA 與 ECC 這類非對稱簽章日後會受量子電腦影響; 若 token 是自己簽、自己驗, 建議改用 HS256 ( 對稱式, 不受影響 ). 只有需要讓第三方用公鑰驗證時才用非對稱簽章.
+
 ```livescript
 fs = require 'fs'
 jwt = require 'jsonwebtoken'

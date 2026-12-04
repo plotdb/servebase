@@ -138,7 +138,7 @@ POST /api/auth/login
     ↓
 @servebase/auth 驗證
     ↓
-bcrypt 比對密碼
+argon2id 比對密碼
     ↓
 建立 Session (Redis)
     ↓
@@ -227,5 +227,5 @@ SMTP / Mailgun
 - DOMPurify 清理 HTML 輸入
 
 ### 密碼安全
-- bcrypt 雜湊
+- argon2id 雜湊 ( 可加 pepper; 舊的 MD5+bcrypt 雜湊在登入成功時自動改存 argon2id )
 - 不儲存明文密碼
