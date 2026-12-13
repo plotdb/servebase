@@ -50,6 +50,11 @@ needs a generator and an include mechanism, tracked in
 `context/servebase/tasks/todo/20260912-nginx-rule-include.md` and
 `context/servebase/tasks/todo/20260912-cloudflare-real-ip.md`.
 
+## Setting it up
+
+`tool/base/cloudflare/` generates a host-wide realip config from Cloudflare's current ranges and
+refreshes it weekly by cron. See `doc/base/cloudflare-realip.md`. The notes below apply to doing it by hand.
+
 ## If a site needs this before then
 
 Fetch the current ranges from https://www.cloudflare.com/ips-v4 and

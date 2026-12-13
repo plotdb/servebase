@@ -1,0 +1,4 @@
+# /etc/cron.d/cloudflare-realip: refresh Cloudflare ranges every Monday 04:17.
+# silent unless changed or failed; cron mails the output to MAILTO if the host can send mail.
+# runs the copy in /usr/local/sbin, not the one in the repo. see doc/base/cloudflare-realip.md
+17 4 * * 1 root /usr/local/sbin/cloudflare-realip

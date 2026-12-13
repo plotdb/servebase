@@ -1,6 +1,8 @@
 ## master
 
  - features:
+   - `tool/base/cloudflare/update-realip` + cron: host-wide nginx realip config generated from Cloudflare's
+     current ranges, refreshed weekly, kept unchanged on any failure. see `doc/base/cloudflare-realip.md`.
    - `@servebase/auth` account security ( see `module/base/auth/README.md` -> config ):
      - `policy.login.logging` now logs structured security events ( login, login-fail, logout,
        signup, password change / reset, activate, user-delete ) with ip and user key, and the error

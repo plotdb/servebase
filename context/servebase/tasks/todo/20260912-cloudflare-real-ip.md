@@ -66,3 +66,9 @@ header 會被直接忽略。直連的風險是繞過 CF 的 WAF / DDoS 防護, �
 
 套用後直接看 log 就知道 — access.log 第一欄應該變成各式各樣的訪客 IP,
 而不是清一色 172.64.0.0/13 那段。
+
+## 2026-12-13 進度
+
+先不等 include 機制: `tool/base/cloudflare/update-realip` 產生主機層級的 `/etc/nginx/conf.d/cloudflare-realip.conf`,
+cron 每週更新 ( 見 `doc/base/cloudflare-realip.md` )。放在 http 層, 不必改 `config.ngx`, 非 CF 的站也不受影響。
+剩下: 防火牆只放行 CF 網段、`limit_req` 是否開啟, 以及 include 機制落地後是否改由它產生。
