@@ -31,6 +31,9 @@ argv = yargs
   .option \home, do
     description: "project home directory. identity hint for ps / process.title"
     type: \string
+  .option \build, do
+    description: "build the frontend once and exit, without starting the server. exits nonzero if anything failed"
+    type: \boolean
   .help \help
   .alias \help, \h
   .check (argv, options) -> return true
@@ -121,9 +124,10 @@ backend = (opt = {}) ->
   @
 
 backend <<< do
-  create: (opt = {}) -> 
+  create: (opt = {}) ->
     b = new backend opt
     b.start!then -> return b
+  build: (opt = {}) -> (new backend opt).build-once!
 
 backend.prototype = Object.create(Object.prototype) <<< do
   listen: ->
@@ -240,6 +244,43 @@ backend.prototype = Object.create(Object.prototype) <<< do
       asset: ({srcdir: 'src/pug', desdir: 'static'} <<< if @config.build.asset?ext => {ext: that} else {})
     })
 
+  init-i18n: ->
+    i18n-enabled = @config.i18n and (@config.i18n.enabled or !(@config.i18n.enabled?))
+    @config.{}i18n.enabled = i18n-enabled
+    i18n.apply @, [@config.i18n] .then ~> @i18n = it
+
+  # `--build`: what `watch` builds on start, built once, then exit - for a deploy that
+  # builds locally and ships `static` / `.view` / `manifest.json` ( see tool/base/deploy ).
+  # same config and same builder setup as the server, so the result matches what a running
+  # dev server would have produced. builds regardless of `config.build.enabled`: asking
+  # for it is the point. srcbuild only logs a failed build and carries on, so failures are
+  # counted off the logger and turned into a nonzero exit.
+  build-once: ->
+    failed = 0
+    log = @log.child {module: \build}
+    counted = Object.create log
+    counted <<< error: (...args) -> failed++; log.error.apply log, args
+    @log-i18n = @log.child {module: \i18n}
+    t1 = Date.now!
+    @init-i18n!
+      .then ~>
+        @config.{}build.enabled = true
+        @watch {logger: counted, i18n: @i18n}
+        @srcbuild.ready
+      .then ~>
+        for a in @srcbuild.adapters => for f in Array.from(a.failed or []) =>
+          failed++
+          log.error "#f failed to build"
+        t = ((Date.now! - t1) / 1000).toFixed(1)
+        if failed =>
+          log.error "build finished with #failed error(s) in #{t}s".red
+          process.exit 1
+        log.info "build finished in #{t}s".green
+        process.exit 0
+      .catch (err) ->
+        log.error {err}, "build failed".red
+        process.exit 1
+
   prepare: (opt={}) ->
     Promise.resolve!
       .then ~>
@@ -259,10 +300,7 @@ backend.prototype = Object.create(Object.prototype) <<< do
           @log-server.error "terminate process to reset server status".red
           process.exit -1
 
-        i18n-enabled = @config.i18n and (@config.i18n.enabled or !(@config.i18n.enabled?))
-        @config.{}i18n.enabled = i18n-enabled
-        i18n.apply @, [@config.i18n]
-      .then ~> @i18n = it
+        @init-i18n!
       .then ~>
         if @config.mail =>
           @mail-queue = new mail-queue({
@@ -447,6 +485,7 @@ backend.prototype = Object.create(Object.prototype) <<< do
 backend.prototype.lng = backend.prototype.lngs
 
 if require.main == module =>
-  backend.create {config: secret, cfg-name: cfg-name or \secret}
+  if argv.build => backend.build {config: secret, cfg-name: cfg-name or \secret}
+  else backend.create {config: secret, cfg-name: cfg-name or \secret}
 
 module.exports = backend

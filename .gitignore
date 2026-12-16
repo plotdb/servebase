@@ -27,6 +27,10 @@ frontend/auth/.view
 # to be generated at request time. Never committed, unlike the rest of `.view/`
 # in an app that commits its build artifacts - see the note at the bottom.
 **/.view/.@root/
+# deploy releases ( static / .view / manifest.json per release ), see tool/base/deploy.
+# on a server deployed this way, `static`, `.view` and `.bundle-dep/manifest.json` are
+# symlinks into one of these.
+**/.release/
 package-lock.json
 .version
 module/version/index.pug

@@ -1,6 +1,11 @@
 ## master
 
  - features:
+   - engine `--build` ( `./node_modules/.bin/lsc backend/engine/index --build [-c <config>]` ): build the
+     frontend once and exit, with the same config and builder setup as the server, regardless of
+     `config.build.enabled`. exits nonzero if any file failed to build. for deploys that build locally
+     instead of committing `static` ( see `context/servebase/tasks/todo/20261216-static-release-deploy.md` );
+     `.gitignore` ignores `**/.release/` for the release directories that deploy will use.
    - `tool/base/cloudflare/update-realip` + cron: host-wide nginx realip config generated from Cloudflare's
      current ranges, refreshed weekly, kept unchanged on any failure. see `doc/base/cloudflare-realip.md`.
    - `@servebase/auth` account security ( see `module/base/auth/README.md` -> config ):
@@ -53,6 +58,9 @@
      then goes to the next field ( `displayname` in signup if empty, otherwise `password` ).
 
  - fixes:
+   - `@plotdb/srcbuild` ^0.1.13 -> ^0.1.14: a cold start ( empty `static` / `.view` ) built only the
+     default language, the `intl/<lng>/` pages were left out until each page changed. projects with
+     a lockfile need `npm update @plotdb/srcbuild`.
    - block bundling ( `backend/base/manager.ls` and the fallback in `backend/engine/index.ls` ):
      - the jsdom window now has `runScripts: 'outside-only'`. without it `window.eval`, which
        rescope uses to run libraries, ran in node's global, so a library setting `window.xxx`
