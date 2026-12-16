@@ -8,6 +8,8 @@
 #   npm run log -- -m db            only module `db`
 #   npm run log -- -l 40            only level >= 40 ( 30 info / 40 warn / 50 error )
 #   npm run log -- -g 'timeout'     only lines matching regex ( raw json, before format )
+#   npm run log -- -x 'auth denied' drop lines matching regex ( raw json, before format )
+#   npm run log -- -1               one line per entry: extra fields stay on the same line
 #   npm run log -- -s 20260810      from 2026-08-10 00:00 ( UTC, inclusive )
 #   npm run log -- -e 20260817      until 2026-08-17 23:59:59 ( UTC, inclusive )
 #   npm run log -- -d 3             last 3 days ( dayspan; shorthand for -s )
@@ -22,7 +24,7 @@
 set -o pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 LOG=${LOG:-server.log}
-N=2000; N_SET=0; FOLLOW=0; MOD=""; LVL=""; PAT=""; FROM=0; TO=0
+N=2000; N_SET=0; FOLLOW=0; MOD=""; LVL=""; PAT=""; XPAT=""; ONE=0; FROM=0; TO=0
 
 # no option at all: behave as the old `npm run log`, i.e. plain follow.
 if [ $# = 0 ]; then FOLLOW=1; N=200; fi
@@ -47,6 +49,8 @@ while [ $# -gt 0 ]; do
     -m) MOD=$2; shift 2 ;;
     -l) LVL=$2; shift 2 ;;
     -g) PAT=$2; shift 2 ;;
+    -x) XPAT=$2; shift 2 ;;
+    -1) ONE=1; shift ;;
     -s) FROM=$(epoch "$2") || exit 1; FROM=$(( FROM * 1000 )); shift 2 ;;
     -e) TO=$(epoch "$2" 23:59:59) || exit 1; TO=$(( TO * 1000 + 999 )); shift 2 ;;
     -d) FROM=$(( ( $(date -u +%s) - $2 * 86400 ) * 1000 )); shift 2 ;;
@@ -61,8 +65,11 @@ done
 # under follow we keep the window, since the point there is to watch what comes next.
 if [ "$N_SET" = 0 ] && [ "$FOLLOW" = 0 ] && { [ "$FROM" != 0 ] || [ "$TO" != 0 ]; }; then N=0; fi
 
+# -1: pino-pretty 的 --singleLine, 額外欄位印在同一行; error 的 stack 照舊多行
 pretty() {
-  "$ROOT/node_modules/.bin/pino-pretty" \
+  local one=()
+  if [ "$ONE" = 1 ]; then one=(-S); fi
+  "$ROOT/node_modules/.bin/pino-pretty" "${one[@]}" \
     -c -o "[{module}] {msg} {responseTime}" \
     -i req,res,hostname,pid,module,responseTime \
     -t "yy/mm/dd HH:MM:sso"
@@ -92,9 +99,11 @@ src() {
 }
 
 if [ -n "$PAT" ]; then GREP=(grep -E --line-buffered "$PAT"); else GREP=(cat); fi
+# 排除要在格式化之前做: 那時一筆紀錄還是一行 json, 才能整筆拿掉 ( 格式化後欄位會拆成多行 )
+if [ -n "$XPAT" ]; then XGREP=(grep -v -E --line-buffered "$XPAT"); else XGREP=(cat); fi
 
 if [ "$FOLLOW" = 1 ]; then
-  src | "${GREP[@]}" | filter | pretty
+  src | "${GREP[@]}" | "${XGREP[@]}" | filter | pretty
 else
-  src | "${GREP[@]}" | filter | pretty | less -R +G
+  src | "${GREP[@]}" | "${XGREP[@]}" | filter | pretty | less -R +G
 fi
