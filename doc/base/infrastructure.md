@@ -431,7 +431,8 @@ indefinitely. See `context/servebase/tasks/todo/20260919-view-atroot-stale.md`.
 
 ## Deploying Build Artifacts
 
-Two shapes, and the base project and its derived projects land on different ones.
+Three shapes. The base project and its derived projects land on the first two; the third is
+for a derived project that stops committing `static/`.
 
 **Build on the server.** Nothing is committed; `git pull` leaves the generated
 directories alone because they are ignored, so a restart is warm and there is nothing to
@@ -467,6 +468,49 @@ record the source commit it was built from - makes `filename` mode viable again,
 flow ( production does a `git pull` of the project itself ) and nothing here changes
 that yet; it is written down because the choice only opens up once `static/` is fully
 derived, which is the point of the `src/raw` migration above.
+
+
+**Build locally, deploy releases** ( `tool/base/deploy` ). `static/` is not committed;
+what reaches the server is a build, as a release directory next to the symlinks that select
+it:
+
+    <feroot>/.release/<YYYYMMDD-HHMMSS>-<commit>/{static, .view, manifest.json}
+    <feroot>/static                     -> .release/<id>/static
+    <feroot>/.view                      -> .release/<id>/.view
+    <feroot>/.bundle-dep/manifest.json  -> ../.release/<id>/manifest.json
+
+The tool checks that HEAD is pushed and `static/` untracked, runs `npm ci` and `fedep`, builds
+once ( `lsc backend/engine/index --build`, the server's own config and builder setup ), rsyncs
+the three into a new release, then on the server pulls, checks it reached the built commit and
+switches the symlinks, each in one rename. Older releases beyond `deploy.keep` are removed;
+`--rollback` points the symlinks back. Its header has the details and the `deploy` config.
+
+What makes the switch safe while the server runs, and what does not:
+
+ - nginx and `express.static` open files per request, and the view engine stats the manifest
+   per lookup and rereads it when its mtime changes - all follow a switched symlink at once.
+ - the view engine keeps loaded views by path and reloads one whose mtime changed, but Node
+   caches the resolution of a path to its real file, so a reload through a switched `.view`
+   still loads the old release. `@plotdb/srcbuild` has to resolve the real path first;
+   until it does, a switch needs a restart to take the new views.
+ - a `git pull` leaves a changed `.pug` newer than a view built before it, and the view
+   engine would recompile it on the server, into the release, against the server's
+   node_modules. the tool touches the release's views after the pull for that reason.
+ - `.view/.@root/` is runtime state and is not in a release; it is compiled again on demand
+   after a switch.
+ - backend code still needs a restart ( `--restart`, running `deploy.restart` ).
+
+Which config the build uses matters as much as it does for a committed `static/`: a local
+config whose `i18n` or `build` differs from production's builds something production would
+not. `deploy.build-config` names the config to build with.
+
+Switching a project over: hand-written files out of `static/` first ( see Generated and
+Hand-Written Files - the tool cannot tell a hand-written file from a generated one ), then
+stop tracking `static/`, `.view/` and `manifest.json` and ignore them again in the
+app-level part of `.gitignore`, then the first deploy with `--init`, which moves the
+server's existing directories aside to `<name>.pre-release` rather than deleting them.
+A project that keeps committing `static/` keeps deploying with `git pull`; the tool refuses
+to run on it.
 
 
 ## Database

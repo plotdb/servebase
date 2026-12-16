@@ -6,6 +6,15 @@
      `config.build.enabled`. exits nonzero if any file failed to build. for deploys that build locally
      instead of committing `static` ( see `context/servebase/tasks/todo/20261216-static-release-deploy.md` );
      `.gitignore` ignores `**/.release/` for the release directories that deploy will use.
+   - `tool/base/deploy`: deploy a frontend built locally instead of committed - checks HEAD is
+     pushed and `static` untracked, `npm ci` + `fedep`, `--build`, rsync into
+     `<feroot>/.release/<id>/` on the server, pull, then switch the `static` / `.view` /
+     `manifest.json` symlinks to it. `--list`, `--rollback`, `--dry-run`, `--restart`, `--init` for
+     the first deploy. config in `deploy` ( `config/private/<config>.ls` or `config/dev/<config>.ls` ).
+     refuses projects that still commit `static`, which keep deploying with `git pull`. see
+     `doc/base/infrastructure.md` -> Deploying Build Artifacts.
+   - config loading ( the config, `config/private/<config>.local`, `config/dev/<config>` ) moved from
+     the engine into `backend/engine/config-loader.ls`, shared with tools.
    - `tool/base/cloudflare/update-realip` + cron: host-wide nginx realip config generated from Cloudflare's
      current ranges, refreshed weekly, kept unchanged on any failure. see `doc/base/cloudflare-realip.md`.
    - `@servebase/auth` account security ( see `module/base/auth/README.md` -> config ):

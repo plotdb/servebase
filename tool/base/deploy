@@ -1,0 +1,203 @@
+#!/usr/bin/env bash
+# deploy a frontend that is built locally instead of committed. for a project that does not
+# commit `<feroot>/static`; one that does keeps deploying with `git pull` and is refused here.
+#
+#   tool/base/deploy [-c config] [--dry-run] [--restart] [--skip-install] [--init]
+#   tool/base/deploy [-c config] --list
+#   tool/base/deploy [-c config] --rollback [release id]
+#
+# what it does, in order:
+#  1. checks: `static` not tracked by git, no uncommitted change to tracked files, HEAD equals
+#     its upstream ( push first ) - what the server pulls must be what was built.
+#  2. `npm ci` where there is a lockfile ( root and feroot ), then `fedep`: `assets/lib`
+#     matches the lockfile. `--skip-install` keeps the current node_modules.
+#  3. builds once ( `lsc backend/engine/index --build` ) with `deploy.build-config`, or the
+#     deploy's own config if not set.
+#  4. rsyncs `static`, `.view` ( without `.@root`, runtime state ) and `manifest.json` into
+#     `<feroot>/.release/<YYYYMMDD-HHMMSS>-<commit>/` on the server. `static` is hardlinked
+#     against the active release, so unchanged files are neither sent nor stored twice.
+#  5. on the server: `git pull --ff-only` and check it reached the built commit, touch the
+#     release's `.view` ( a pull leaves `.pug` newer than a view built before it, and the view
+#     engine would recompile it on the server ), then point the symlinks
+#        <feroot>/static                     -> .release/<id>/static
+#        <feroot>/.view                      -> .release/<id>/.view
+#        <feroot>/.bundle-dep/manifest.json  -> ../.release/<id>/manifest.json
+#     at it, each replaced in one rename. keeps the latest `deploy.keep` releases ( 5 ).
+#  6. `--restart`: runs `deploy.restart` on the server ( as the ssh user ). not needed for a
+#     frontend-only change; backend code needs it.
+#
+# `--init`: the first deploy finds real directories where the symlinks go. they are moved
+# aside to `<name>.pre-release`, not deleted. without `--init` the deploy stops there.
+# `--rollback`: points the symlinks back at the release before the active one ( or the one
+# given ). the frontend only - the source on the server stays where it is.
+# `--dry-run`: checks, installs and builds locally, shows the server's releases, sends nothing.
+#
+# config ( `deploy` in `config/private/<config>.ls`, or `config/dev/<config>.ls` since none
+# of it is secret; see tool/base/deploy-config.ls ):
+#   deploy:
+#     host: 'me@1.2.3.4'                   # ssh target
+#     dir: '/home/web/projects/x/server'   # the project on the server
+#     user: 'web'                          # owner of `dir`: server side runs as `sudo -n -u <user>`
+#     keep: 5
+#     build-config: 'prod'                 # config to build with, if not this one
+#     restart: 'sudo -n systemctl restart x'
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+CFG=secret DRY=0 RESTART=0 INIT=0 SKIP_INSTALL=0 CMD=deploy TARGET=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -c) CFG=$2; shift 2 ;;
+    -n|--dry-run) DRY=1; shift ;;
+    --restart) RESTART=1; shift ;;
+    --init) INIT=1; shift ;;
+    --skip-install) SKIP_INSTALL=1; shift ;;
+    --list) CMD=list; shift ;;
+    --rollback) CMD=rollback; shift; if [ $# -gt 0 ] && [[ $1 != -* ]]; then TARGET=$1; shift; fi ;;
+    -h|--help) sed -n '2,/^set -e/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "unknown option: $1"; exit 1 ;;
+  esac
+done
+
+LSC=./node_modules/.bin/lsc
+conf=$($LSC tool/base/deploy-config.ls "$CFG") || exit 1
+DEPLOY_HOST="" DEPLOY_DIR="" DEPLOY_USER="" DEPLOY_KEEP="" DEPLOY_RESTART="" DEPLOY_BUILD_CONFIG="" DEPLOY_FEROOT=""
+eval "$conf"
+if [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_DIR" ]; then
+  echo "deploy.host / deploy.dir not set in config \`$CFG\`. see \`tool/base/deploy --help\`"; exit 1
+fi
+FE=$DEPLOY_FEROOT
+KEEP=${DEPLOY_KEEP:-5}
+REL="$DEPLOY_DIR/$FE/.release"
+RSUDO="" RSYNC_PATH=()
+if [ -n "$DEPLOY_USER" ]; then
+  RSUDO="sudo -n -u $DEPLOY_USER -H"
+  RSYNC_PATH=(--rsync-path="sudo -n -u $DEPLOY_USER rsync")
+fi
+
+# server side. one script, run by `bash -s` as the owner of the project: <cmd> <dir> <feroot> <init> <keep> [id] [sha]
+read -r -d '' REMOTE <<'EOF' || true
+set -euo pipefail
+cmd=$1 dir=$2 fe=$3 init=$4 keep=$5 id=${6:-} sha=${7:-}
+cd "$dir"
+R="$fe/.release"
+LINKS=("$fe/static" "$fe/.view" "$fe/.bundle-dep/manifest.json")
+active() { readlink "$fe/static" 2>/dev/null | sed -n 's#^\.release/\([^/]*\)/static$#\1#p'; }
+releases() { [ -d "$R" ] && ls -1 "$R" | sort || true; }
+link() { ln -sfn "$2" "$1.deploy-tmp" && mv -Tf "$1.deploy-tmp" "$1"; }
+activate() {
+  [ -d "$R/$1" ] || { echo "no release $1"; exit 1; }
+  for x in "${LINKS[@]}"; do
+    if [ -e "$x" ] && [ ! -L "$x" ]; then
+      if [ "$init" = 1 ]; then mv "$x" "$x.pre-release"; echo "moved $x aside to $x.pre-release"
+      else echo "$x is not a symlink. first deploy? run with --init"; exit 1; fi
+    fi
+  done
+  find "$R/$1/.view" -type f -exec touch {} +
+  mkdir -p "$fe/.bundle-dep"
+  link "$fe/static" ".release/$1/static"
+  link "$fe/.view" ".release/$1/.view"
+  link "$fe/.bundle-dep/manifest.json" "../.release/$1/manifest.json"
+  echo "active release: $1"
+}
+case "$cmd" in
+  prepare)
+    if [ "$init" != 1 ]; then
+      for x in "${LINKS[@]}"; do
+        if [ -e "$x" ] && [ ! -L "$x" ]; then echo "$x is not a symlink. first deploy? run with --init" >&2; exit 1; fi
+      done
+    fi
+    mkdir -p "$R/$id"
+    echo "$sha" > "$R/$id/.commit"
+    echo "PREV=$(active)"
+    ;;
+  activate)
+    git pull -q --ff-only
+    head=$(git rev-parse HEAD)
+    if [ "$head" != "$sha" ]; then echo "server is at $head after pull, built $sha. not switched"; exit 1; fi
+    activate "$id"
+    cur=$(active)
+    releases | head -n -"$keep" | while read -r r; do
+      if [ "$r" != "$cur" ]; then rm -rf "${R:?}/$r"; echo "removed release $r"; fi
+    done
+    ;;
+  rollback)
+    cur=$(active)
+    if [ -z "$id" ]; then id=$(releases | awk -v c="$cur" '$0 == c { print p; exit } { p = $0 }'); fi
+    [ -n "$id" ] || { echo "no release before ${cur:-( none active )}"; exit 1; }
+    activate "$id"
+    echo "frontend only: the source on the server is still at $(git rev-parse --short HEAD)"
+    ;;
+  list)
+    cur=$(active)
+    for r in $(releases); do
+      if [ "$r" = "$cur" ]; then echo "* $r"; else echo "  $r"; fi
+    done
+    ;;
+esac
+EOF
+remote() {
+  local args="" a
+  for a in "$@"; do args+=" $(printf '%q' "$a")"; done
+  ssh "$DEPLOY_HOST" "$RSUDO bash -s --$args" <<< "$REMOTE"
+}
+
+case "$CMD" in
+  list) remote list "$DEPLOY_DIR" "$FE" 0 "$KEEP"; exit ;;
+  rollback) remote rollback "$DEPLOY_DIR" "$FE" 0 "$KEEP" "$TARGET"; exit ;;
+esac
+
+# 1. checks
+if [ -n "$(git ls-files "$FE/static" | head -1)" ]; then
+  echo "$FE/static is tracked by git: this project deploys with \`git pull\`, not this tool."; exit 1
+fi
+if ! git diff --quiet || ! git diff --cached --quiet; then
+  echo "uncommitted changes. commit and push first."; exit 1
+fi
+git fetch -q
+if [ "$(git rev-parse HEAD)" != "$(git rev-parse '@{u}')" ]; then
+  echo "HEAD differs from its upstream. push ( or pull ) first."; exit 1
+fi
+SHA=$(git rev-parse HEAD)
+ID="$(date +%Y%m%d-%H%M%S)-$(git rev-parse --short=7 HEAD)"
+
+# 2. install
+if [ $SKIP_INSTALL = 0 ]; then
+  for d in . "$FE"; do
+    if [ -f "$d/package-lock.json" ]; then (cd "$d" && npm ci --no-audit --no-fund)
+    else echo "no package-lock.json in $d: keeping its node_modules as they are"; fi
+  done
+fi
+(cd "$FE" && ./node_modules/.bin/fedep)
+
+# 3. build
+$LSC backend/engine/index --build -c "${DEPLOY_BUILD_CONFIG:-$CFG}"
+
+if [ $DRY = 1 ]; then
+  echo "dry run: would deploy $ID to $DEPLOY_HOST:$REL/$ID ( $(find "$FE/static" -type f | wc -l | tr -d ' ') files in static )"
+  echo "releases on the server:"
+  remote list "$DEPLOY_DIR" "$FE" 0 "$KEEP"
+  exit 0
+fi
+
+# 4. upload
+PREV=""
+out=$(remote prepare "$DEPLOY_DIR" "$FE" "$INIT" "$KEEP" "$ID" "$SHA") || exit 1
+PREV=$(sed -n 's/^PREV=\([0-9A-Za-z-]*\)$/\1/p' <<< "$out")
+LINKDEST=()
+if [ -n "$PREV" ]; then LINKDEST=(--link-dest="$REL/$PREV/static"); fi
+rsync -rlt --delete ${RSYNC_PATH[@]+"${RSYNC_PATH[@]}"} ${LINKDEST[@]+"${LINKDEST[@]}"} "$FE/static/" "$DEPLOY_HOST:$REL/$ID/static/"
+rsync -rlt --delete ${RSYNC_PATH[@]+"${RSYNC_PATH[@]}"} --exclude .@root "$FE/.view/" "$DEPLOY_HOST:$REL/$ID/.view/"
+manifest="$FE/.bundle-dep/manifest.json"
+if [ ! -f "$manifest" ]; then manifest=$(mktemp); echo '{}' > "$manifest"; fi
+rsync -t ${RSYNC_PATH[@]+"${RSYNC_PATH[@]}"} "$manifest" "$DEPLOY_HOST:$REL/$ID/manifest.json"
+echo "uploaded $ID"
+
+# 5. switch
+remote activate "$DEPLOY_DIR" "$FE" "$INIT" "$KEEP" "$ID" "$SHA"
+
+# 6. restart
+if [ $RESTART = 1 ]; then
+  if [ -z "$DEPLOY_RESTART" ]; then echo "--restart: deploy.restart not set"; exit 1; fi
+  ssh "$DEPLOY_HOST" "$DEPLOY_RESTART"
+fi

@@ -42,6 +42,19 @@ static」的專案用的。
 4. 啟動方式 ( screen loop / systemd ) guideline。
 5. doc/base 說明與 migration note ( 如何從 commit static 切換過來 )。
 
+## 進度 ( 2026/12/16 )
+
+ - 1 完成: engine `--build` ( e6c07ba )。frontend/base 從空目錄重建 5 秒, 與原輸出一致。
+ - 2 完成: `tool/base/deploy` + `tool/base/deploy-config.ls`; config 讀取抽成
+   `backend/engine/config-loader.ls`。以假 ssh 在本機模擬 server 跑過: --init、拒絕非 symlink、
+   build 失敗中止、keep 清舊版、--list、--rollback、--restart、pull 後 touch .view。
+ - 3 實測: manifest / static / 404 切 symlink 即時生效; `.view` 不會 - Node 的路徑解析快取讓
+   reload 仍載入舊 release。已請 pdb/srcbuild 在 view engine 先 realpath 再載入; 修好前切換
+   後要重啟才會換 view。
+ - 未解: fedep 每次重寫 `assets/lib` ( mtime 變 ), rsync `--link-dest` 對 lib 不生效, 每版多一份
+   lib 的空間。可請 fedep 複製時保留 mtime。
+ - 待做: 4 啟動方式 guideline、實際對某個專案 deploy。
+
 ## 之後再議
 
  - 大量資料頁改為後端 pug render + CDN 快取, 取代預先產生。要處理爬蟲 ( Cloudflare

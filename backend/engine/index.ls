@@ -8,7 +8,7 @@ require! <[@plotdb/srcbuild/dist/view/pug]>
 # srcbuild's ext/pug ); required here so that moving those requires around
 # cannot silently break loading the config.
 require! <[livescript]>
-require! <[./error-handler ./redis-node ./mail-queue ./i18n ./aux ./session ./db/postgresql ./localctl ./cf-challenge-mock ./ipguard]>
+require! <[./error-handler ./redis-node ./mail-queue ./i18n ./aux ./session ./db/postgresql ./localctl ./cf-challenge-mock ./ipguard ./config-loader]>
 require! <[@servebase/auth @servebase/consent @servebase/captcha @servebase/config]>
 
 libdir = path.dirname fs.realpathSync(__filename.replace(/\(js\)$/,''))
@@ -40,44 +40,19 @@ argv = yargs
   .argv
 cfg-name = argv.c
 process.title = "servebase:#{path.basename(argv.home or process.cwd!)}"
+# the config and its overrides ( `config/private/<config>.local`, `config/dev/<config>` ), see
+# ./config-loader. each override applied is announced so a forgotten one can't pass unnoticed.
 try
-  # requiring a livescript file is only possible if `livescript` is imported,
-  # which is what the explicit require at the top of this file is for.
-  secret = config.from "private/#{cfg-name or \secret}"
+  {config: secret, applied, skipped} = config-loader.load(cfg-name or \secret)
 catch e
-  console.log "failed to load config file `config/private/#{cfg-name or 'secret'}`.".red
-  console.log "if this file doesn't exist, you should add one. check config/private/demo.ls for reference"
-  console.log "error message: ", e.toString!
+  if e.file == "config/private/#{cfg-name or 'secret'}" =>
+    console.log "failed to load config file `#{e.file}`.".red
+    console.log "if this file doesn't exist, you should add one. check config/private/demo.ls for reference"
+    console.log "error message: ", e.toString!
+  else console.log "failed to load config override `#{e.file}`: #{e.toString!}".red
   process.exit -1
-
-# config overrides, deep merged over the config above in this order. objects merge key by key;
-# anything else ( arrays included ) replaces. both are gitignored, and each one applied is
-# announced on start so a forgotten override can't pass unnoticed.
-#  - `config/private/<config>.local.ls`: a person's own override. may hold secrets, like
-#    the config itself.
-#  - `config/dev/<config>.ls`: development / testing override, e.g. `captcha: enabled: false`.
-#    no secrets here: unlike `private`, this is where coding agents may read and write.
-#    never applied in production.
-override = do
-  merge: (a, b) ->
-    for k,v of b =>
-      a[k] = if v and typeof(v) == \object and !Array.isArray(v) and
-      a[k] and typeof(a[k]) == \object and !Array.isArray(a[k]) => override.merge(a[k], v) else v
-    a
-  exists: (n) -> <[.ls .js]>.some -> fs.exists-sync path.join(rootdir, \config, "#n#it")
-  apply: (n) ->
-    try
-      secret := override.merge secret, config.from(n)
-    catch e
-      console.log "failed to load config override `config/#n`: #{e.toString!}".red
-      process.exit -1
-    console.log "[config] override applied: config/#n".yellow
-override-name = cfg-name or \secret
-if override.exists("private/#override-name.local") => override.apply "private/#override-name.local"
-if override.exists("dev/#override-name") =>
-  if process.env.NODE_ENV == \production =>
-    console.log "[config] override skipped in production: config/dev/#override-name".yellow
-  else override.apply "dev/#override-name"
+for n in applied => console.log "[config] override applied: #n".yellow
+for n in skipped => console.log "[config] override skipped in production: #n".yellow
 if secret.sitename => process.title += ":#{secret.sitename}"
 
 with-default = (cfg = {}, defcfg = {}) ->
