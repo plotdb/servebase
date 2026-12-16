@@ -53,6 +53,17 @@
      then goes to the next field ( `displayname` in signup if empty, otherwise `password` ).
 
  - fixes:
+   - block bundling ( `backend/base/manager.ls` and the fallback in `backend/engine/index.ls` ):
+     - the jsdom window now has `runScripts: 'outside-only'`. without it `window.eval`, which
+       rescope uses to run libraries, ran in node's global, so a library setting `window.xxx`
+       failed or its exports were missed ( e.g. the `block.auth` bundle had empty props ).
+       scripts in the page itself still don't run.
+     - an empty `ResizeObserver` is added to the window and rescope's iframes, since
+       `@plotdb/chart` uses it on load and jsdom has none ( makechart charts failed to bundle ).
+     - a block version with no folder in `static/assets/lib` ( a range such as `^0.2.2` from a
+       makechart chart's `extend`, or a version not installed ) falls back to `main` with a
+       warning, instead of failing with `ENOENT`.
+     projects with block bundles ( e.g. `assets/bundle/auth.html` ) should rebuild them.
    - `@plotdb/srcbuild` ^0.1.12 -> ^0.1.13: the view engine's first render after recompiling a `.pug`
      newer than its `.view` lacked the pug helpers ( `md5`, `i18n`, `intlbase` ... ), so after a deploy
      ( `git pull` may write a `.pug` after its `.view` ) the first request to such a page failed with
