@@ -13,6 +13,11 @@
      the first deploy. config in `deploy` ( `config/private/<config>.ls` or `config/dev/<config>.ls` ).
      refuses projects that still commit `static`, which keep deploying with `git pull`. see
      `doc/base/infrastructure.md` -> Deploying Build Artifacts.
+   - `npm run restart` ( `tool/base/restart` ): SIGTERM to the server alone ( a gentle stop, as `npm stop` ),
+     then waits for a new pid to answer `ping`. the same command under a screen loop and under systemd
+     ( `./start --noloop`, `Restart=always` ); fails if nothing starts it again. `tool/base/deploy --restart`
+     uses it unless `deploy.restart` is set. infrastructure.md -> Restarting has the start / stop / restart
+     / status / log commands for both.
    - config loading ( the config, `config/private/<config>.local`, `config/dev/<config>` ) moved from
      the engine into `backend/engine/config-loader.ls`, shared with tools.
    - `tool/base/cloudflare/update-realip` + cron: host-wide nginx realip config generated from Cloudflare's
@@ -67,6 +72,10 @@
      then goes to the next field ( `displayname` in signup if empty, otherwise `password` ).
 
  - fixes:
+   - `@plotdb/srcbuild` ^0.1.14 -> ^0.1.15: the view engine keyed loaded views by the symlinked path, and
+     Node caches what a path resolves to, so after `tool/base/deploy` switched `.view` it kept rendering
+     the previous release's views until a restart. now keyed by the real path; a rollback finds the old
+     ones still loaded. 0.1.15 declares `engines.node >= 22`.
    - `@plotdb/srcbuild` ^0.1.13 -> ^0.1.14: a cold start ( empty `static` / `.view` ) built only the
      default language, the `intl/<lng>/` pages were left out until each page changed. projects with
      a lockfile need `npm update @plotdb/srcbuild`.

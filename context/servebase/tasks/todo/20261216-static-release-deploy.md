@@ -48,12 +48,15 @@ static」的專案用的。
  - 2 完成: `tool/base/deploy` + `tool/base/deploy-config.ls`; config 讀取抽成
    `backend/engine/config-loader.ls`。以假 ssh 在本機模擬 server 跑過: --init、拒絕非 symlink、
    build 失敗中止、keep 清舊版、--list、--rollback、--restart、pull 後 touch .view。
- - 3 實測: manifest / static / 404 切 symlink 即時生效; `.view` 不會 - Node 的路徑解析快取讓
-   reload 仍載入舊 release。已請 pdb/srcbuild 在 view engine 先 realpath 再載入; 修好前切換
-   後要重啟才會換 view。
+ - 3 完成: manifest / static / 404 切 symlink 即時生效; `.view` 原本不會 ( Node 的路徑解析快取讓
+   reload 仍載入舊 release ), srcbuild 0.1.15 改以 realpath 為 key 後即時生效, rollback 亦然。
+   只換前端不需重啟。
+ - 4 完成: `tool/base/restart` ( `npm run restart` ) 只對 server 送 SIGTERM, 由 screen loop 或
+   systemd `Restart=always` 拉起, 等到新 pid 回應 ping; 兩種方式實測過。deploy `--restart` 預設用它。
+   guideline 在 infrastructure.md -> Restarting。
  - 未解: fedep 每次重寫 `assets/lib` ( mtime 變 ), rsync `--link-dest` 對 lib 不生效, 每版多一份
    lib 的空間。可請 fedep 複製時保留 mtime。
- - 待做: 4 啟動方式 guideline、實際對某個專案 deploy。
+ - 待做: 實際對某個專案 deploy。
 
 ## 之後再議
 

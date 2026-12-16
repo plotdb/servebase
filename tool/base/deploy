@@ -23,8 +23,10 @@
 #        <feroot>/.view                      -> .release/<id>/.view
 #        <feroot>/.bundle-dep/manifest.json  -> ../.release/<id>/manifest.json
 #     at it, each replaced in one rename. keeps the latest `deploy.keep` releases ( 5 ).
-#  6. `--restart`: runs `deploy.restart` on the server ( as the ssh user ). not needed for a
-#     frontend-only change; backend code needs it.
+#  6. `--restart`: runs `tool/base/restart` on the server as `deploy.user`, which works the same
+#     under a screen loop and under systemd ( infrastructure.md -> Restarting ). `deploy.restart`,
+#     if set, runs instead ( as the ssh user ). not needed for a frontend-only change; backend
+#     code, config and dependencies need it.
 #
 # `--init`: the first deploy finds real directories where the symlinks go. they are moved
 # aside to `<name>.pre-release`, not deleted. without `--init` the deploy stops there.
@@ -40,7 +42,7 @@
 #     user: 'web'                          # owner of `dir`: server side runs as `sudo -n -u <user>`
 #     keep: 5
 #     build-config: 'prod'                 # config to build with, if not this one
-#     restart: 'sudo -n systemctl restart x'
+#     restart: 'sudo -n systemctl restart x'   # only if tool/base/restart won't do
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -198,6 +200,6 @@ remote activate "$DEPLOY_DIR" "$FE" "$INIT" "$KEEP" "$ID" "$SHA"
 
 # 6. restart
 if [ $RESTART = 1 ]; then
-  if [ -z "$DEPLOY_RESTART" ]; then echo "--restart: deploy.restart not set"; exit 1; fi
-  ssh "$DEPLOY_HOST" "$DEPLOY_RESTART"
+  if [ -n "$DEPLOY_RESTART" ]; then ssh "$DEPLOY_HOST" "$DEPLOY_RESTART"
+  else ssh "$DEPLOY_HOST" "$RSUDO $(printf '%q' "$DEPLOY_DIR")/tool/base/restart"; fi
 fi

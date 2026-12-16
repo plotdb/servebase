@@ -17,6 +17,7 @@ Node server should run as a Daemon with auto-restart mechanism. This can be done
 
          [Service]
          Type=simple
+         User=web
          WorkingDirectory=/path/to/project
          Environment=NODE_ENV=production
          ExecStart=/path/to/project/start --noloop
@@ -33,6 +34,8 @@ Node server should run as a Daemon with auto-restart mechanism. This can be done
      date-range options - see `doc/base/index.md` -> Log ).
  - as a process, through `screen` - not reboot-proof but it's acceptable.
    - auto restart when process crashed with bash while loop.
+   - start it detached as the project's owner: `screen -dmS <project> npm start`
+     ( `npm start` sets `NODE_ENV=production` ); `screen -r <project>` to look at it.
    - identify process by `ps` ( argv carries `start:<dirname>` / `--home <pwd>` );
      stop with `npm stop` ( see Stopping below ).
 
@@ -136,6 +139,38 @@ everything is gone, so a `start` right after it finds the port free.
 
    ( `backend/base/sharedb.ls` does this for the `/editing/` demo. )
  - non-request work ( a job queue ) is the project's to wind down before `npm stop`.
+
+### Restarting
+
+The same commands work whichever way the server runs, so a deploy script, a person or an
+agent never has to know which:
+
+| | screen loop ( `./start` ) | systemd ( `./start --noloop` ) |
+|---|---|---|
+| start | `screen -dmS <project> npm start` | `systemctl start <unit>` |
+| restart | `npm run restart` | `npm run restart` ( or `systemctl restart <unit>` ) |
+| status | `npm run ping` | `npm run ping` ( `systemctl status <unit>` for the unit ) |
+| log | `npm run log` | `npm run log`, `journalctl -u <unit> -f` |
+| stop for good | `npm stop` | `systemctl stop <unit>` |
+| after reboot | start it again | started by systemd |
+
+`npm run restart` ( `tool/base/restart` ) sends SIGTERM to the server alone, which stops as
+with `npm stop`, and leaves the starting to what runs it: the loop in `start`, or `start`
+exiting and systemd's `Restart=always`. It needs no root, and returns once a server with a
+new pid answers `ping` ( 60s, `--wait <s>` ). If none does it fails, saying whether the old
+one is still stopping or nothing started a new one - `./start --noloop` with no supervisor,
+which it can only stop.
+
+`npm stop` is the other way round: it stops `start` itself, loop included. Under systemd use
+`systemctl stop` instead, or `Restart=always` starts the server again.
+
+What needs a restart:
+
+ - backend code ( `backend/`, `module/` ), config, `node_modules`: yes. `tool/base/deploy
+   --restart` runs `npm run restart` on the server after the switch.
+ - `static/`, the manifest and views from a release switch: no ( see Deploying Build
+   Artifacts ).
+ - a new cachestamp alone: no, `npm run cachestamp`.
 
 ## Note
 
@@ -489,16 +524,16 @@ What makes the switch safe while the server runs, and what does not:
 
  - nginx and `express.static` open files per request, and the view engine stats the manifest
    per lookup and rereads it when its mtime changes - all follow a switched symlink at once.
- - the view engine keeps loaded views by path and reloads one whose mtime changed, but Node
-   caches the resolution of a path to its real file, so a reload through a switched `.view`
-   still loads the old release. `@plotdb/srcbuild` has to resolve the real path first;
-   until it does, a switch needs a restart to take the new views.
+ - the view engine keeps loaded views by their real path ( `@plotdb/srcbuild` >= 0.1.15 ), so
+   a switched `.view` loads the new release's views, and a rollback finds the old ones still
+   loaded. before 0.1.15 it kept them by the symlinked path, and since Node caches what a path
+   resolves to, a switch kept serving the old release's views until a restart.
  - a `git pull` leaves a changed `.pug` newer than a view built before it, and the view
    engine would recompile it on the server, into the release, against the server's
    node_modules. the tool touches the release's views after the pull for that reason.
  - `.view/.@root/` is runtime state and is not in a release; it is compiled again on demand
    after a switch.
- - backend code still needs a restart ( `--restart`, running `deploy.restart` ).
+ - backend code still needs a restart ( `--restart`, see Restarting ).
 
 Which config the build uses matters as much as it does for a committed `static/`: a local
 config whose `i18n` or `build` differs from production's builds something production would

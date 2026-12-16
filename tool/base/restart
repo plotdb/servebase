@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# restart the server of this project, the same way however it was started. see `npm run restart`,
+# infrastructure.md -> Restarting.
+#
+#   npm run restart                 stop gently, wait for the new server to answer
+#   npm run restart -- --wait 90    seconds to wait for it ( 60 )
+#
+# only the server ( the `servebase:...` process ) gets SIGTERM, and it stops as with `npm stop`:
+# no new connections, requests in flight answered. what starts it again is whatever runs it:
+#  - `./start` in screen: its loop.
+#  - systemd with `./start --noloop`: `start` exits with the server, `Restart=always` starts it.
+# so this needs neither root nor to know which one it is. it returns once a server with a new
+# pid answers `ping`, and fails if none does in time - e.g. a `./start --noloop` nobody
+# supervises, which this only stops.
+#
+# exit code: 0 = a new server is answering, 1 = it is not.
+
+cd "$(dirname "$0")/../.." || exit 1
+WAIT=60
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --wait) shift; WAIT="$1" ;;
+    -h|--help) sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "unknown option: $1"; exit 1 ;;
+  esac
+  shift
+done
+
+pid_of() { ./tool/base/ping -j 2>/dev/null | node -e 'var s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).pid||"")}catch(e){}})'; }
+
+OLD=$(pid_of)
+if [ -z "$OLD" ]; then
+  if ./tool/base/ping -q; then echo "server is busy and did not report its pid; try again in a moment."
+  else echo "no server running in this project. start it ( see infrastructure.md -> Daemon )."; fi
+  exit 1
+fi
+
+kill -TERM "$OLD" || exit 1
+echo -n "restarting ( pid $OLD )"
+start=$SECONDS
+while [ $(( SECONDS - start )) -lt "$WAIT" ]; do
+  sleep 1
+  echo -n "."
+  NEW=$(pid_of)
+  if [ -n "$NEW" ] && [ "$NEW" != "$OLD" ]; then
+    echo
+    echo "server running again ( pid $NEW )."
+    exit 0
+  fi
+done
+echo
+if kill -0 "$OLD" 2>/dev/null; then
+  echo "pid $OLD is still stopping after ${WAIT}s ( long requests, or websocket not closed in backend.on-stop )."
+else
+  echo "no new server within ${WAIT}s. nothing restarted it ( \`./start --noloop\` without a supervisor? )"
+  echo "or it failed to start: see \`npm run ping\` and server.log."
+fi
+exit 1
